@@ -39,6 +39,8 @@ export class Geo {
   ball(r, detail, color, o) { return this.add(new THREE.IcosahedronGeometry(r, detail), color, o); }
   ring(r, t, seg, color, o) { return this.add(new THREE.TorusGeometry(r, t, 5, seg), color, o); }
   lathe(pts, seg, color, o) { return this.add(new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), seg), color, o); }
+  // cone growing out of `base` along `dir`, sunk a little so it never floats
+  spike(base, dir, r, h, seg, color) { const d = new THREE.Vector3(...dir).normalize(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d)); return this.cone(r, h, seg, color, { p: [0, 1, 2].map(i => base[i] + d.getComponent(i) * h * .42), r: [e.x, e.y, e.z] }); }
   // flat plate extruded from a 2D outline
   plate(pts, depth, color, o) {
     const sh = new THREE.Shape(pts.map(q => new THREE.Vector2(q[0], q[1])));
