@@ -3,6 +3,7 @@ import { V, clamp, lerp, damp, dampAngle, smooth, wrap, fwd, yawOf, rnd, rr, UP 
 import { Knight, swordGeo } from './knight.js';
 import { Cape } from './cape.js';
 import { inkU } from './ink.js';
+import { cycle } from './moves.js';
 
 const REACH = 3.5;
 const easeSwing = t => t < .5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
@@ -47,7 +48,7 @@ export class Player {
     S.f = fwd(this.face).multiplyScalar(Math.cos(S.pitch)).setY(Math.sin(S.pitch)).normalize(); const R = V().crossVectors(S.f, UP).normalize(), U = V().crossVectors(R, S.f);
     S.d = V().addScaledVector(R, Math.cos(phi)).addScaledVector(U, Math.sin(phi)).normalize(); S.N = V().crossVectors(S.f, S.d).normalize();
     G.snd(heavy ? 'swing_heavy' : 'swing_light', { gain: heavy ? 1 : .8, rate: kind === 'spin' ? .85 : 1 }); S.arc.t = 0; S.arc.o.visible = true; S.reach *= kind === 'light' ? 1 : 1; if (this.s.edge && ++this.edgeN % 4 === 0) S.free = true; S.arc.o.material.uniforms.c.value.setRGB(...(this.isRed || this.soak > 85 ? [.85, 0, .03] : [1, 1, 1]));
-    G.stat.swings++;
+    G.stat.swings++; G.cam.nudge(Math.cos(phi), Math.sin(phi), heavy ? .0045 : .0025); // the view leans into every cut
   }
   // three cuts of hang time per jump; hitting something earns one back, up to a cap
   lift(cost) { if (this.lifts < cost || this.lifts <= 0) return false; this.lifts -= cost; return true; }
@@ -170,48 +171,75 @@ export class Player {
   }
 
   // ---------- pose
+  // planted feet, in world space. A cut drives the far foot forward; otherwise a foot moves only when the body has left it behind
+  stance(dt, S, sc, FP) {
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), W = (x, z) => V(this.pos.x + (c * x + s * z) * sc, this.pos.y, this.pos.z + (c * z - s * x) * sc), ft = this.ft ||= [0, 1].map(() => ({ p: V(), a: V(), u: 1, d: .1 }));
+    if (!this.pl) { this.pl = true; this.k.feet.forEach((q, i) => { ft[i].p.copy(W(q.x, q.z)); ft[i].u = 1; }); }
+    if (S && S !== this.lastS) { this.lead = Math.abs(S.d.x * c - S.d.z * s) > .3 ? (S.d.x * c - S.d.z * s < 0 ? 1 : 0) : 1 - (this.lead || 0); const q = ft[this.lead]; q.a.copy(q.p); q.u = 0; q.d = S.wind + S.act * .55; q.hit = 1; } this.lastS = S || this.lastS;
+    const R = S ? 1 : clamp(this.ready / .5, 0, 1), G = this.G, D = [0, 1].map(i => { const L = i === (this.lead || 0); return [(i ? 1 : -1) * lerp(.17, .23, R), lerp(i ? -.12 : .1, L ? -.5 : .4, R)]; });
+    for (let i = 0; i < 2; i++) { const q = ft[i], g = W(...D[i]), far = Math.hypot(g.x - q.p.x, g.z - q.p.z); if (q.u >= 1 && !S && ft[1 - i].u >= 1 && far > .2) { q.a.copy(q.p); q.u = 0; q.d = .15; q.hit = 0; } if (q.u < 1) { q.u = Math.min(1, q.u + dt / q.d); q.p.lerpVectors(q.a, g, smooth(q.u)); q.h = Math.sin(q.u * 3.1416) * (q.hit ? .13 : .07); FP[i] = q.h * 2.2; if (q.u >= 1) { q.h = 0; if (q.hit) { G.snd(this.onWet > .2 ? 'footstep_wet' : 'footstep', { gain: .4, rate: .85 }); if (this.onWet > .2) G.blood.burst(q.p, UP, 5, 3.5, 1, .045); } } }
+      const dx = q.p.x - this.pos.x, dz = q.p.z - this.pos.z, L = Math.hypot(dx, dz), m = .78 * sc; if (L > m) { q.p.x = this.pos.x + dx / L * m; q.p.z = this.pos.z + dz / L * m; } // dragged along when the lunge is longer than the leg
+    }
+    return ft.map((q, i) => { const dx = (q.p.x - this.pos.x) / sc, dz = (q.p.z - this.pos.z) / sc, z = dx * s + dz * c; if (S && i !== this.lead && z > .25) FP[i] = .55; return V(dx * c - dz * s, q.h || 0, z); });
+  }
   animate(dt, wish, mag) {
-    const k = this.k, p = k.p, S = this.sw, hv = Math.hypot(this.vel.x, this.vel.z), G = this.G; const atk = S || this.charge >= 0 || this.brace || this.kneel;
+    const k = this.k, p = k.p, S = this.sw, hv = Math.hypot(this.vel.x, this.vel.z), G = this.G, cy = G.cam.yaw; const atk = S || this.charge >= 0 || this.brace || this.kneel, sc = 1.12 * this.s.size;
     if (!atk && this.yankT <= 0 && !this.dead) { if (this.slide || this.dashT > 0) this.face = dampAngle(this.face, yawOf(this.vel.x, this.vel.z), 20, dt); else if (mag) this.face = dampAngle(this.face, yawOf(wish.x, wish.z), 13, dt); }
-    this.yaw = dampAngle(this.yaw, this.face, atk ? 38 : 20, dt); k.root.position.copy(this.pos); k.root.rotation.y = this.yaw;
-    const inv = V(this.vel.x, 0, this.vel.z).applyAxisAngle(UP, -this.yaw); // local velocity
-    const run = this.ground && hv > 1 && !this.slide && this.dashT <= 0;
-    // targets
-    let T = { y: .92, lean: 0, side: 0, twist: 0, headYaw: 0, headPitch: 0 }, F = [V(-.17, 0, .1), V(.17, 0, -.12)], FP = [0, 0], rate = 14;
-    if (this.dead) { T = { ...T, y: .48, lean: .75, headPitch: .5 }; F = [V(-.2, 0, .45), V(.2, 0, -.2)]; rate = 5; }
-    else if (this.slide) { T = { ...T, y: .5, lean: -.45, twist: .5, side: -.12 }; F = [V(-.2, .02, .1), V(.12, .1, -.85)]; FP = [.3, -.5]; }
-    else if (this.slam) { T = { ...T, y: .95, lean: .6 }; F = [V(-.25, .35, .3), V(.2, .55, .1)]; FP = [.8, .6]; }
-    else if (this.dashT > 0 || this.yankT > 0) { T = { ...T, y: .78, lean: .65 }; F = [V(-.15, .1, .75), V(.15, .3, .3)]; FP = [.9, .7]; rate = 26; }
-    else if (!this.ground) { const u = clamp(this.vel.y / 10, -1, 1); T = { ...T, y: .95, lean: .2 - u * .1 }; F = [V(-.17, .25 + u * .1, .25), V(.17, .45 - u * .12, -.25)]; FP = [.6, .1]; }
-    else if (run) {
-      const ol = this.ph; this.ph += hv * dt * .92; const st = clamp(hv / 9, 0, 1.15) * .58, lx = inv.x / hv, lz = inv.z / hv;
-      F = [0, 1].map(i => { const a = this.ph + i * Math.PI, c = Math.cos(a), u = Math.max(0, -Math.sin(a)); FP[i] = u * .7; return V((i ? .12 : -.12) + lx * c * st, u * .34 * clamp(hv / 8, .4, 1), lz * c * st); });
-      T = { ...T, y: .87 + Math.abs(Math.sin(this.ph)) * .05, lean: .3 * clamp(-lz, -.4, 1) * hv / 9, side: -lx * .16, twist: Math.sin(this.ph) * .13 }; rate = 22;
+    this.yaw = dampAngle(this.yaw, this.face, atk ? 38 : 20, dt); k.root.position.copy(this.pos); k.root.rotation.set(0, this.yaw, 0, 'YXZ');
+    const loc = v => v.clone().applyAxisAngle(UP, -this.yaw), inv = loc(V(this.vel.x, 0, this.vel.z));
+    // what the body feels: pushes, brakes and turns
+    const A = this.acc ||= V(), pv = this.pv0 ||= V(); if (dt > 0) { const a = loc(V(this.vel.x - pv.x, 0, this.vel.z - pv.z)).multiplyScalar(1 / dt).clampLength(0, 110); A.lerp(a, 1 - Math.exp(-9 * dt)); this.yr = damp(this.yr || 0, clamp(wrap(this.yaw - (this.oy ?? this.yaw)) / dt, -9, 9), 9, dt); } pv.copy(this.vel); this.oy = this.yaw;
+    const gr0 = this.ground && !this.slide && this.dashT <= 0 && !this.slam && this.yankT <= 0 && !this.brace && !this.aura && !this.kneel, skid = gr0 && !S && !mag && hv > 3.2 && this.charge < 0 && !this.dead, run = gr0 && !S && hv > 1 && !skid && !this.dead, stand = gr0 && !run && !skid && !this.dead && S?.kind !== 'spin';
+    this.ready = S || this.charge >= 0 ? .8 : Math.max(0, (this.ready || 0) - dt * (run ? 4 : 1));
+    let T = { y: .92, lean: 0, side: 0, twist: 0, hip: 0, headYaw: clamp(wrap(cy - this.yaw), -1, 1) * (atk ? .35 : .85), headPitch: 0 }, F = [V(-.17, 0, .1), V(.17, 0, -.12)], FP = [0, 0], w = 20, z = .72, direct = false;
+    if (this.dead) { T = { ...T, y: .48, lean: .75, headPitch: -.5, headYaw: 0 }; F = [V(-.2, 0, .45), V(.2, 0, -.2)]; w = 7; }
+    else if (this.slide) { T = { ...T, y: .5, lean: -.5, twist: .5, hip: .2, side: -.14 + clamp(this.yr * .04, -.2, .2) }; F = [V(-.2, .02, .1), V(.12, .1, -.85)]; FP = [.3, -.5]; w = 24; }
+    else if (this.slam) { T = { ...T, y: .95, lean: .75 }; F = [V(-.25, .35, .3), V(.2, .55, .1)]; FP = [.8, .6]; w = 30; }
+    else if (this.dashT > 0 || this.yankT > 0) { T = { ...T, y: .74, lean: .85, twist: .25, hip: -.2 }; F = [V(-.15, .1, .8), V(.15, .34, .3)]; FP = [1.0, .8]; w = 40; z = .8; }
+    else if (!this.ground) { const u = clamp(this.vel.y / 10, -1, 1); T = { ...T, y: .95, lean: .22 + u * .12 + clamp(-A.z * .003, -.15, .15), side: clamp(inv.x * .02, -.2, .2) }; F = [V(-.17, .22 + u * .12, .28 + u * .12), V(.17, .46 - u * .14, -.28)]; FP = [.7, .15]; if (this.flip > 0 && !S) { T.y = .8; T.lean = 1.0; F = [V(-.14, .42, -.12), V(.14, .5, -.2)]; } }
+    else if (run) { // a captured run, driven by the ground we actually cover
+      const ol = this.ph; this.ph += hv * dt * 1.12; const q = clamp(hv / 9.4, .3, 1.2), m = cycle('run', this.ph / 6.2832), lx = inv.x / hv, lz = inv.z / hv;
+      F = [0, 1].map(i => { const a = (-m.f[i].z + .12) * (.55 + .75 * q), b = i ? .11 : -.11; FP[i] = -m.toe[i] * Math.min(1, q * 1.1); return V(b + lx * a, m.f[i].y * (.5 + .75 * q), lz * a); });
+      T = { ...T, y: .88 + (m.y - .9) * 1.15 * q, lean: (.1 + .24 * q) * clamp(-lz, -.5, 1) + clamp(-A.z * .006, -.3, .35), side: clamp(-this.yr * .055, -.3, .3) - lx * .2 + clamp(A.x * .004, -.15, .15), twist: m.twist * 1.5 * q - .1, hip: -m.twist * 1.3 * q }; w = 30; z = .78;
       if (Math.floor(ol / Math.PI) !== Math.floor(this.ph / Math.PI)) { G.snd(this.onWet > .2 ? 'footstep_wet' : 'footstep', { gain: .35 }); if (this.onWet > .2) { G.blood.burst(this.pos, UP, 4, 3, 1, .04); this.trackT = 8; } else if (this.trackT > 0) { this.trackT--; const r = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); G.blood.stamp(this.pos.x + r.x * .14 * (this.trackT % 2 ? 1 : -1), this.pos.z + r.z * .14 * (this.trackT % 2 ? 1 : -1), .5, { wet: .1, stain: .5, cell: -1, stretch: 1.6, rot: -this.yaw + 1.57 }); } }
-    } else { const b = Math.sin(G.time * 2); T.y += b * .008; T.lean = .05; T.twist = -.12; }
-    if (this.brace) { T = { y: .93, lean: this.brace > 1 ? .5 : .02, side: 0, twist: 0, headYaw: 0, headPitch: this.brace > 1 ? -.35 : 0 }; F = this.brace > 1 ? [V(-.12, .0, .42), V(.13, .1, .3)] : [V(-.2, 0, .06), V(.2, 0, -.06)]; FP = this.brace > 1 ? [.9, .7] : [0, 0]; rate = 9; }
+    } else if (skid) { const q = clamp(hv / 9, 0, 1), sd = this.ph % 6.2832 > 3.14 ? 1 : 0; T = { ...T, y: .9 - .12 * q, lean: -.34 * q, hip: sd ? .35 : -.35, twist: sd ? -.1 : .1 }; F = [V(-.2, 0, sd ? .22 : -.46), V(.2, 0, sd ? -.46 : .22)]; FP = [sd ? .5 : -.28, sd ? -.28 : .5]; w = 30; if (rnd() < dt * 60 * q) G.sparkL.push({ x: this.pos.x + rr(-.2, .2), y: this.pos.y + .06, z: this.pos.z + rr(-.2, .2), vx: this.vel.x * .7 + rr(-2, 2), vy: rr(.5, 3), vz: this.vel.z * .7 + rr(-2, 2), t: rr(.1, .25) }); }
+    else if (S?.kind === 'spin') { F = [V(-.26, 0, .24), V(.26, 0, -.24)]; }
+    else { const b = Math.sin(G.time * 1.9), R = clamp(this.ready / .5, 0, 1); T.y = lerp(.925, .84, R) + b * .009; T.lean = lerp(.04, .2, R) + b * .012; T.twist = lerp(-.16, (this.sdx || 0) * -.35, R); T.hip = T.twist * .4; T.side = Math.sin(G.time * .8) * .02; w = lerp(11, 17, R); }
+    if (this.brace) { T = { y: .93, lean: this.brace === 2 ? .5 : .02, side: 0, twist: 0, hip: 0, headYaw: 0, headPitch: this.brace === 2 ? .2 : 0 }; F = this.brace === 2 ? [V(-.12, .0, .42), V(.13, .1, .3)] : [V(-.2, 0, .06), V(.2, 0, -.06)]; FP = this.brace === 2 ? [.9, .7] : [0, 0]; w = 11; z = 1; }
     if (this.brace === 3) { // back against the strap, heels first
-      T = { y: .8, lean: -.34, side: 0, twist: 0, headYaw: 0, headPitch: -.3 }; F = [0, 1].map(i => { const a = ((this.pull || 0) + i * .5) % 1, x = i ? .2 : -.2; if (a < .62) { FP[i] = -.15; return V(x, 0, lerp(.16, -.62, a / .62)); } const u = (a - .62) / .38; FP[i] = .3; return V(x, Math.sin(u * 3.14) * .17, lerp(-.62, .16, u)); }); rate = 26; }
-    if (this.aura) { T = { y: .93, lean: -.06, side: 0, twist: .1, headYaw: 0, headPitch: -.12 }; F = [V(-.24, 0, .12), V(.26, 0, -.16)]; FP = [0, 0]; }
-    if (this.kneel) { T = { y: .52, lean: .42, side: 0, twist: .12, headYaw: 0, headPitch: .35 }; F = [V(-.2, 0, .5), V(.22, 0, -.3)]; FP = [.8, 0]; rate = 40; }
-    if (this.landT > 0) T.y -= this.landT * 1.4;
-    // sword targets in local space
-    const gr = V(.24, 1.12, -.3), dr = V(.22, .62, .76), ed = V(1, 0, 0); let sr = 16; const loc = v => v.clone().applyAxisAngle(UP, -this.yaw);
+      T = { y: .8, lean: -.36, side: 0, twist: 0, hip: 0, headYaw: 0, headPitch: .05 }; F = [0, 1].map(i => { const a = ((this.pull || 0) + i * .5) % 1, x = i ? .2 : -.2; if (a < .62) { FP[i] = -.15; return V(x, 0, lerp(.16, -.62, a / .62)); } const u = (a - .62) / .38; FP[i] = .3; return V(x, Math.sin(u * 3.14) * .17, lerp(-.62, .16, u)); }); w = 26; }
+    if (this.aura) { T = { y: .93, lean: .06, side: 0, twist: .1, hip: .02, headYaw: 0, headPitch: -.12 }; F = [V(-.24, 0, .12), V(.26, 0, -.16)]; FP = [0, 0]; }
+    if (this.kneel) { T = { y: .52, lean: .42, side: 0, twist: .12, hip: 0, headYaw: 0, headPitch: -.3 }; F = [V(-.2, 0, .5), V(.22, 0, -.3)]; FP = [.8, 0]; w = 40; z = .9; }
+    if (this.landT > 0) T.y -= this.landT * 1.5;
+    // the sword, in the knight's own space
+    this.idleT = stand && !S && !this.ready && hv < .5 ? (this.idleT || 0) + dt : 0;
+    const gr = V(.24, 1.12, -.3), dr = V(.22, .62, .76), ed = V(1, 0, 0); let sr = 8;
     if (S) {
-      const f = loc(S.f), d = loc(S.d); let th; const wT = clamp(S.t / S.wind, 0, 1); if (S.t < S.wind) { th = S.a0 * smooth(wT); sr = 60; } else { th = S.th + clamp((S.t - S.wind - S.act) / S.rec, 0, 1) * .18; sr = 400; }
-      const g = clamp(th, -2.2, 2.2) * .62; gr.set(0, 1.22, -.06).addScaledVector(f, Math.cos(g) * .46).addScaledVector(d, Math.sin(g) * .46); gr.y = Math.max(gr.y, .62); dr.copy(f).multiplyScalar(Math.cos(th)).addScaledVector(d, Math.sin(th)).normalize(); ed.crossVectors(loc(S.N), dr);
-      T.twist = -Math.sin(clamp(th, -1.9, 1.9)) * d.x * 1.05; T.lean = .28 + (-d.y) * Math.sin(clamp(th, -1.6, 1.6)) * .55; T.side = -d.x * .1; if (this.ground && !this.slide) { T.y = .8; F = run && !this.lunge ? F : [V(-.2, 0, .5), V(.2, 0, -.48)]; } rate = 34; if (S.kind === 'spin') { this.spinY = th; T.twist = 0; k.root.rotation.y = this.yaw - th; gr.set(0, 1.05, -.5); dr.set(0, .05, -1).normalize(); ed.set(1, 0, 0); }
-    } else if (this.charge >= 0) { const c = this.charge, sh = Math.sin(G.time * 70) * .012 * c; gr.set(.34 + sh, 1.0 + sh, .12); dr.set(.55, .1, .85).normalize(); ed.set(0, 1, 0); T.twist = -.95; T.lean = .22; T.y = .74; if (!run) F = [V(-.26, 0, -.42), V(.24, 0, .38)]; sr = 18; }
-    else if (this.slam) { gr.set(0, .95, -.42); dr.set(0, -1, -.12).normalize(); sr = 40; } else if (this.slide) { gr.set(.34, .78, .02); dr.set(.62, .12, .78).normalize(); ed.set(0, 1, 0); } else if (this.yankT > 0) { }
-    else if (run && hv > 4) { const bob = Math.sin(this.ph * 2) * .02; gr.set(.34, .88 + bob, .1); dr.set(.34, -.17 + bob, .92).normalize(); ed.set(0, 1, 0); } else if (!this.ground) { gr.set(.3, 1.05, .0); dr.set(.55, .35, .75).normalize(); }
+      const f = loc(S.f), d = loc(S.d), wT = clamp(S.t / S.wind, 0, 1), r = clamp((S.t - S.wind - S.act) / S.rec, 0, 1); let th; if (S.t < S.wind) { th = S.a0 * smooth(wT); sr = 60; } else { th = S.th + .4 * (1 - (1 - r) ** 3); sr = 400; } this.sdx = d.x; this.sdy = d.y;
+      const place = a => { const g = clamp(a, -2.2, 2.2) * .62; gr.set(0, 1.22, -.06).addScaledVector(f, Math.cos(g) * .46).addScaledVector(d, Math.sin(g) * .46); gr.y = Math.max(gr.y, .62); dr.copy(f).multiplyScalar(Math.cos(a)).addScaledVector(d, Math.sin(a)).normalize(); }; place(th);
+      if (this.ground && d.y < -.25 && th > 0) { let n = 0; const L = 2.2 * k.sword.scale.y; while (gr.y + dr.y * L < .04 && th > -.4 && n++ < 40) { th -= .07; place(th); } if (n && !S.floor && d.y < -.6 && S.t > S.wind) { S.floor = 1; const t = k.root.localToWorld(gr.clone().addScaledVector(dr, L)); t.y = this.pos.y + .05; G.sparks(t, S.heavy ? 16 : 7); G.snd('slice_stone', { pos: t, gain: S.heavy ? .4 : .2 }); } } // a downward cut bites the floor instead of passing through it
+      ed.crossVectors(loc(S.N), dr);
+      // hips first, then the chest, and the blade last
+      const c = clamp(th, -1.9, 1.9), lead = clamp(th + .75, -1.7, 1.7); T.hip = -Math.sin(lead) * d.x * .7; T.twist = -Math.sin(c) * d.x * 1.25; T.lean = .3 - d.y * Math.sin(clamp(th, -1.6, 1.6)) * .62 + (S.heavy ? .08 : 0); T.side = -d.x * (.06 + .12 * Math.sin(clamp(th, -1.5, 1.5))); T.headYaw *= .6; w = 44; z = .6;
+      if (this.ground && !this.slide) { const u = clamp((th - S.a0) / (S.a1 - S.a0), 0, 1); T.y = lerp(.89, S.heavy ? .7 : .77, smooth(clamp(u * 1.5, 0, 1))) + r * .05; }
+      if (S.kind === 'spin') { this.spinY = th; T.twist = -.35; T.hip = 0; T.lean = .22; T.y = .78; T.side = 0; k.root.rotation.y = this.yaw - th; gr.set(0, 1.05, -.5); dr.set(0, .05, -1).normalize(); ed.set(1, 0, 0); }
+    } else if (this.charge >= 0) { const c = this.charge, sh = Math.sin(G.time * 70) * .012 * c; gr.set(.34 + sh, 1.0 + sh, .12); dr.set(.55, .1, .85).normalize(); ed.set(0, 1, 0); T.twist = -1.0 - .12 * c; T.hip = -.5; T.lean = .24 + .1 * c; T.y = .78 - .08 * c; sr = 18; w = 20; }
+    else if (this.slam) { gr.set(0, .95, -.42); dr.set(0, -1, -.12).normalize(); sr = 40; } else if (this.slide) { gr.set(.34, .78, .02); dr.set(.62, .12, .78).normalize(); ed.set(0, 1, 0); sr = 16; } else if (this.yankT > 0) { }
+    else if ((run || skid) && hv > 4) { const bob = Math.sin(this.ph * 2) * .035, sway = Math.sin(this.ph) * .07; gr.set(.33 + sway * .3, .86 + bob, .1); dr.set(.36 + sway, -.25 + bob * .6, .92).normalize(); ed.set(0, 1, 0); sr = 13; }
+    else if (!this.ground) { gr.set(.3, 1.05, .0); dr.set(.55, .35, .75).normalize(); sr = 12; }
+    else if (this.ready > .12) { const sx = Math.abs(this.sdx || 0) > .35 ? Math.sign(this.sdx) : 0; if (sx) { gr.set(.27 * sx, .96, -.04); dr.set(.62 * sx, -.2, .72).normalize(); } else { gr.set(.1, .84, -.42); dr.set(.1, -.3, -.95).normalize(); } ed.set(0, 1, 0); sr = 11; } // stays where the cut left it, ready to go back the other way
+    else if (this.idleT > 2.6) { gr.set(.1, .97, -.4); dr.set(-.3, -.43, -.85).normalize(); ed.set(0, 1, 0); sr = 4; } // nothing left to kill: the point rests on the floor
     if (this.brace) { gr.set(.42, this.brace === 2 ? 1.12 : 1.05, .02); dr.set(.28, this.brace === 2 ? -.05 : -.43, this.brace === 2 ? .95 : .86).normalize(); ed.set(0, 1, 0); sr = 9; }
-    if (this.aura) { gr.set(.37, 1.1, -.2); dr.set(.7, -.5, -.36).normalize(); ed.set(0, .5, 1); sr = 60; }
-    if (this.kneel) { gr.set(.3, .98, -.42); dr.set(.03, -1, -.1).normalize(); ed.set(0, 0, 1); sr = 60; }
-    for (const q in T) p[q] = damp(p[q], T[q], rate, dt); for (let i = 0; i < 2; i++) { k.feet[i].lerp(F[i], 1 - Math.exp(-(run ? 40 : rate) * dt)); k.footPitch[i] = damp(k.footPitch[i], FP[i], rate, dt); }
+    if (this.aura) { gr.set(.37, 1.1, -.2); dr.set(.7, -.5, -.36).normalize(); ed.set(0, .5, 1); sr = 60; } if (this.kneel) { gr.set(.3, .98, -.42); dr.set(.03, -1, -.1).normalize(); ed.set(0, 0, 1); sr = 60; }
+    // feet: on the ground they belong to the ground. Every cut is a step into it
+    if (stand) { F = this.stance(dt, S, sc, FP); direct = true; } else this.pl = false;
+    const pvl = this.sv ||= {}, n = Math.max(1, Math.ceil(dt / .007)), h = dt / n; for (let i = 0; i < n && dt > 0; i++) for (const q in T) { const v = pvl[q] || 0; pvl[q] = v + ((T[q] - p[q]) * w * w - 2 * z * w * v) * h; p[q] += pvl[q] * h; } p.y = clamp(p.y, .36, 1.04);
+    for (let i = 0; i < 2; i++) { if (direct) k.feet[i].copy(F[i]); else k.feet[i].lerp(F[i], 1 - Math.exp(-(run ? 45 : 22) * dt)); k.footPitch[i] = damp(k.footPitch[i], FP[i], run ? 40 : 18, dt); }
     k.grip.lerp(gr, 1 - Math.exp(-sr * dt)); k.dir.lerp(dr, 1 - Math.exp(-sr * dt)).normalize(); if (!Number.isFinite(k.dir.x)) k.dir.copy(dr); k.edge.lerp(ed, 1 - Math.exp(-sr * dt));
-    k.handsOnly = !this.armed; if (k.handsOnly) { const sw = run ? Math.sin(this.ph) * .3 : 0; k.empty = [V(-.34, 1 + Math.abs(sw) * .3, -.1 + sw), this.yankT > 0 || this.sword?.t < .2 ? V(.2, 1.45, -.62) : V(.34, 1 + Math.abs(sw) * .3, -.1 - sw)]; } k.sword.visible = this.armed;
+    k.handsOnly = !this.armed; if (k.handsOnly) { const sw = run ? Math.sin(this.ph) * .34 : 0; k.empty = [V(-.34, 1 + Math.abs(sw) * .3, -.1 + sw), this.yankT > 0 || this.sword?.t < .2 ? V(.2, 1.45, -.62) : V(.34, 1 + Math.abs(sw) * .3, -.1 - sw)]; } k.sword.visible = this.armed;
     const bl = damp(k.sword.scale.y, (this.isRed ? 1.4 : 1) * this.s.swordL, 8, dt), bw = damp(k.sword.scale.x, (this.isRed ? 1.4 : 1) * this.s.swordW, 8, dt); k.sword.scale.set(bw, bl, Math.min(bw, 1.6)); k.root.scale.setScalar(1.12 * this.s.size); this.cape.scaleK = this.s.capeK * this.s.size;
-    if (this.flip > 0) { this.flip -= dt; } k.solve(); k.root.updateMatrixWorld(true);
+    if (this.flip > 0) { this.flip = S || this.ground || this.slam ? 0 : this.flip - dt; if (this.flip > 0) { const u = 1 - this.flip / .42, a = -6.2832 * (u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2); k.root.rotation.set(a, this.yaw, 0, 'YXZ'); k.root.position.sub(V(0, 1.15, 0).applyEuler(k.root.rotation)).y += 1.15; } } // the second jump is a somersault
+    k.solve(); k.root.updateMatrixWorld(true);
     k.blood = this.gore * .34; this.gore = Math.max(0, this.gore - dt * .004); this.bladeB = Math.max(.12, (this.bladeB || 0) - dt * .05); k.swordBlood = this.isRed ? 1 : this.bladeB * .6; this.k.smat.userData.u.uGlow.value.setRGB(this.charge >= 1 ? .5 + .2 * Math.sin(G.time * 30) : this.isRed ? .35 : 0, 0, 0);
     const back = fwd(k.root.rotation.y).multiplyScalar(-1), gust = V(-this.vel.x, -this.vel.y * .6, -this.vel.z).multiplyScalar(1.15); if (this.isRed) gust.y += 7; if (this.aura) gust.set(back.z * 9 + back.x * 5, 6 + Math.sin(G.time * 9) * 2, -back.x * 9 + back.z * 5); this.cape.grow = damp(this.cape.grow, this.isRed ? 1.55 : 1, 5, dt); this.cape.update(this.aura || this.brace ? .0166 : Math.min(dt, .033), k.torso, this.pos, back, this.ground ? this.pos.y : this.pos.y - 5, gust); this.cape.soak = this.soak / 100; this.cape.glow = this.isRed ? .5 + .2 * Math.sin(G.time * 9) : this.soak >= 100 ? .16 + .1 * Math.sin(G.time * 6) : 0;
     if (this.soak > 15 && rnd() < dt * this.soak * .35) { const h = this.cape.hem(); G.blood.drop(h.x, h.y, h.z, rr(-.5, .5), 0, rr(-.5, .5), rr(.02, .045), 1); }

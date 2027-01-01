@@ -44,16 +44,16 @@ export class Knight { // pure visuals: give it a pose, it solves the limbs
     this.arms = [-1, 1].map(() => [mk(P.ua), mk(P.la)]); this.legs = [-1, 1].map(() => [mk(P.ul), mk(P.ll), mk(P.foot)]);
     this.sword = new THREE.Group(); this.root.add(this.sword); this.blade = mk(swordGeo(), this.sword, this.smat);
     this.grip = V(.25, 1.2, -.3); this.dir = V(.3, .8, .5).normalize(); this.edge = V(1, 0, 0);
-    this.p = { y: .92, lean: 0, side: 0, twist: 0, pitch: 0, headYaw: 0, headPitch: 0 };
+    this.p = { y: .92, lean: 0, side: 0, twist: 0, hip: 0, pitch: 0, headYaw: 0, headPitch: 0 };
     this.feet = [V(-.14, 0, 0), V(.14, 0, 0)]; this.footPitch = [0, 0]; this.handsOnly = false;
   }
   solve() {
-    const p = this.p; this.hips.position.set(0, p.y, 0); this.hips.rotation.set(p.lean * .4, p.twist * .25, p.side * .4);
-    this.torso.position.set(0, p.y + .06, 0); this.torso.rotation.set(p.lean, p.twist, p.side, 'YXZ'); this.head.rotation.set(-p.lean * .7 + p.headPitch, -p.twist * .8 + p.headYaw, 0, 'YXZ'); this.torso.updateMatrix(); this.hips.updateMatrix();
-    const pole = V();
+    const p = this.p; this.hips.position.set(0, p.y, 0); this.hips.rotation.set(-p.lean * .35, p.hip, p.side * .5);
+    this.torso.position.set(0, p.y + .06, 0); this.torso.rotation.set(-p.lean, p.twist, p.side, 'YXZ'); this.head.rotation.set(p.lean * .75 + p.headPitch, -p.twist * .85 + p.headYaw, -p.side * .6, 'YXZ'); this.torso.updateMatrix(); this.hips.updateMatrix();
+    const pole = V(); if (!this.handsOnly) for (let n = 0; n < 3; n++) for (let i = 0; i < 2; i++) { const sh = V((i ? 1 : -1) * .34, .48, 0).applyMatrix4(this.torso.matrix), d = V().copy(this.grip).addScaledVector(this.dir, i ? -.1 : -.42).sub(sh), L = d.length(); if (L > .655) this.grip.addScaledVector(d, (.655 - L) / L); } // the hilt stays within reach of both arms
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1, hp = V(s * .12, -.06, 0).applyMatrix4(this.hips.matrix), ft = this.feet[i], an = V(ft.x, ft.y + .09, ft.z);
-      const end = limb(this.legs[i][0], this.legs[i][1], hp, an, T1, T2, pole.set(s * .18, .1, -1)); const f = this.legs[i][2]; f.position.copy(end); f.position.y -= .09; f.rotation.set(this.footPitch[i], -s * .15, 0);
+      const end = limb(this.legs[i][0], this.legs[i][1], hp, an, T1, T2, pole.set(s * .18, .1, -1)); const f = this.legs[i][2]; f.position.copy(end); f.position.y -= .09; f.rotation.set(-this.footPitch[i], -s * .15, 0);
       const sh = V(s * .34, .48, 0).applyMatrix4(this.torso.matrix), hand = V(); 
       if (this.handsOnly) hand.copy(this.empty?.[i] || V(s * .35, .95, -.15)); else hand.copy(this.grip).addScaledVector(this.dir, i ? -.1 : -.42);
       limb(this.arms[i][0], this.arms[i][1], sh, hand, L1, L2, pole.set(s * .9, -.7, .35));
