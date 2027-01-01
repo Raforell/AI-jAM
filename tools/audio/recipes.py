@@ -213,11 +213,11 @@ def f(r, i): return master(mix([(S('metal-footsteps-on-concrete', f'{pick((9, 10
 def f(r, i): return master(mix([(S('metal-footsteps-on-concrete', f'{pick((9, 10, 11, 24, 12, 23), i):02d}', r.uniform(.72, .85)), -3, 0), (S(SQ, f'squish_0{pick((1, 2, 3, 5, 6, 4), i)}', r.uniform(.8, .95)), -1, .004), (mud(pick((10, 15, 8, 13, 23, 6), i)), -4, 0), (sub(120, 60, .07, .012), -4, 0), (plate(r, i), -14, .006)]), 1.4, tail=.07, maxd=.27)
 
 # ---------------------------------------------------------------- FULL RED
-E2 = 82.41
+ROOT = 73.42                          # low D: the key the three act tracks sit in
 @sfx('fullred_start', 1, -4.5, 128)
 def f(r, i):
-    t = np.arange(n_(1.9)) / SR; g = guitar(r, [E2 / 2, E2, E2 * 1.5, E2 * 2], 2.0, 14, 0, 4); ro = S(C2, 'roar_05', .5); ro = norm(np.tanh(3 * mix([(ro, 0, 0), (S(C1, 'monster_06', .45), -3, 0), (S(C2, 'roar_06', .42), -3, .02)])))
-    y = mix([(click(r, 3, 2500), 0, 0), (sub(260, 30, 1.4, .09, 3.5), 2, 0), (hitn(35), 0, 0), (blade(1, .48), -3, 0), (steel(r, 82.4, 1.8, 1.8, .8, lo=200), -8, 0), (g, -3, .004), (ro, -3, .03), (splat(2, rate=.6), -5, .02), (whoosh(r, 1.2, .08, 1400, 1, 1.2, 1.2, 4), -5, 0), (grains(r, WET(), 1.2, 90, (.02, .09), (.5, 1.3), 1.2, 300), -10, .1), (S('thwack-sounds', '01', .7), -5, 0)])
+    t = np.arange(n_(1.9)) / SR; g = guitar(r, [ROOT / 2, ROOT, ROOT * 1.5, ROOT * 2], 2.0, 14, 0, 4); ro = S(C2, 'roar_05', .5); ro = norm(np.tanh(3 * mix([(ro, 0, 0), (S(C1, 'monster_06', .45), -3, 0), (S(C2, 'roar_06', .42), -3, .02)])))
+    y = mix([(click(r, 3, 2500), 0, 0), (sub(260, 30, 1.4, .09, 3.5), 2, 0), (hitn(35), 0, 0), (blade(1, .48), -3, 0), (steel(r, 73.4, 1.8, 1.8, .8, lo=200), -8, 0), (g, -3, .004), (ro, -3, .03), (splat(2, rate=.6), -5, .02), (whoosh(r, 1.2, .08, 1400, 1, 1.2, 1.2, 4), -5, 0), (grains(r, WET(), 1.2, 90, (.02, .09), (.5, 1.3), 1.2, 300), -10, .1), (S('thwack-sounds', '01', .7), -5, 0)])
     return master(shelf(room(y, r, 1.0, -15), 6000, 2), 3.2, tail=.7, maxd=2.1)
 @sfx('fullred_end', 1, -14, hit=False)
 def f(r, i):
@@ -231,7 +231,7 @@ def f(r, i):
 @sfx('death', 1, -9, 128)
 def f(r, i):
     gr = comb(mix([(S(C2, 'human_06', .68), 0, 0), (S(C1, 'troll_02', .7), -4, .02)]), 200, .6, .5)
-    return master(room(mix([(hitn(35), 0, 0), (sub(190, 30, 1.0, .07, 3), 1, 0), (mace(0, .5), -3, 0), (gr, -3, .06), (wetb(1, rate=.7), -4, .02), (S(MM, 'rapid_clangs', .7), -8, .55), (S(MW, 'metal_falling_01', .8), -6, .6), (sub(110, 40, .3, .03, 2.5), -3, .6), (S(S1, 'bell_01', .28), -12, .1), (guitar(r, [E2 / 2, E2 * .7071], 1.8, 12, 0, 3), -12, 0)]), r, 1.2, -14), 2.3, tail=.8, maxd=2.2)
+    return master(room(mix([(hitn(35), 0, 0), (sub(190, 30, 1.0, .07, 3), 1, 0), (mace(0, .5), -3, 0), (gr, -3, .06), (wetb(1, rate=.7), -4, .02), (S(MM, 'rapid_clangs', .7), -8, .55), (S(MW, 'metal_falling_01', .8), -6, .6), (sub(110, 40, .3, .03, 2.5), -3, .6), (S(S1, 'bell_01', .28), -12, .1), (guitar(r, [ROOT / 2, ROOT * .7071], 1.8, 12, 0, 3), -12, 0)]), r, 1.2, -14), 2.3, tail=.8, maxd=2.2)
 @sfx('heal_tick', 2, -24, 96)
 def f(r, i): return master(mix([(bubble(r, (340, 410)[i], .05), 0, 0), (HP(slime(pick((12, 7), i), rate=1.3), 800), -6, 0), (modal([(660, 740)[i] * k for k in (1, 2.01, 3.02)], (.25, .15, .1), (1, .4, .2), .3, r), -9, .004), (sub(170, 110, .07, .02), -5, 0)]), 1.2, tail=.1, maxd=.25)
 @sfx('lowhp_loop', 1, -18, 96, loop=0.86, hit=False)
@@ -303,7 +303,7 @@ def f(r, i):
     y = mix([(sq, -12, 0), (S(S1, pick(('plop_01', 'plop_02'), i), .45), -2, .0), (click(r, 2, 2000), -3, 0), (sub(330, 42, .4, .035, 3), 1, 0), (splat(pick((3, 2), i), rate=.68), -1, .004), (towel(pick((4, 36), i), rate=.7), -2, 0), (S('break-pumpkin', pick(('01', '02'), i), .7), -4, .005), (ex[r.integers(len(ex))], -4, .04), (ex[r.integers(len(ex))], -6, .12), (grains(r, WET(), .6, 55, (.02, .08), (.5, 1.3), 1.3, 250), -7, .05), (drips(r, .6, 24, (160, 800)), -13, .12), (pale(r, S(C2, 'die_03', .6), 120), -9, .03)])
     return master(shelf(y, 6000, 2), 2.7, tail=.3, maxd=1.0)
 @sfx('paladin_ready', 2, -14, 128)
-def f(r, i): return master(mix([(shing(r, pick((1, 9), i), .6, 1500, 1.0, 1.0), 0, 0), (blade(i + 6, .6, hp=500), -3, .0), (steel(r, (195, 208)[i], 1.1, 1.0, .9, lo=500), -8, .01), (plate(r, i), -6, 0), (pale(r, S(C2, pick(('grunt_08', 'monster_12'), i), .8), 120, .5), -7, .05), (sub(90, 52, .3, .05), -7, 0), (click(r, 1, 3500), -7, 0)]), 1.7, tail=.3, maxd=.95)
+def f(r, i): return master(mix([(shing(r, pick((1, 9), i), .6, 1500, 1.0, 1.0), 0, 0), (blade(i + 6, .6, hp=500), -3, .0), (steel(r, (195, 208)[i], 1.1, 1.0, .9, lo=500), -8, .01), (plate(r, i), -6, 0), (pale(r, S(C2, pick(('grunt_08', 'monster_12'), i), .8), 120, .5), -12, .05), (sub(90, 52, .3, .05), -7, 0), (click(r, 1, 3500), -7, 0)]), 1.7, tail=.3, maxd=.95)
 @sfx('paladin_swing', 2, -12, 128, hit=False)
 def f(r, i): return master(mix([(R['swing_heavy']['fn'](r, i), 0, 0), (steel(r, 300, .6, .5, 1, lo=1200), -14, .06), (pale(r, S(C1, pick(('grunt_04', 'hurt_03'), i), .75), 140, .4), -7, .03), (plate(r, i), -13, 0)]), 1.6, tail=.15, maxd=.6, amt=.1)
 @sfx('spawn', 3, -15, hit=False)
@@ -331,18 +331,18 @@ def f(r, i):
     return master(shelf(room(y, r, 1.2, -14), 5500, 2.5), 2.6, tail=.7, maxd=1.9)
 @sfx('boss_intro', 1, -6, 128)
 def f(r, i):
-    ch = guitar(r, [E2 / 2, E2, E2 * 1.4142, E2 * 2], 2.8, 14, 0, 6); br = norm(np.tanh(3 * LP(sum(voice(r, 2.6, f, 'oh', 'ah', .1, .006) for f in (41.2, 41.5, 58.3, 82.4, 116.5)), 1800)))
-    return master(shelf(room(mix([(R['boss_slam']['fn'](r, 0), 0, 0), (ch, -3, .005), (br, -4, .01), (choir(r, 2.4, [164.8, 174.6, 233.1, 329.6], 'ah', 'oh', 3), -7, .05), (S(S1, 'bell_01', .25), -6, 0), (S(S1, 'gong_01', .35), -5, 0), (sub(70, 27, 2.2, .3, 3, 6), -1, 0)]), r, 1.8, -12), 6000, 2), 2.6, tail=1.2, maxd=3.2, amt=.2)
+    ch = guitar(r, [ROOT / 2, ROOT, ROOT * 1.4142, ROOT * 2], 2.8, 14, 0, 6); br = norm(np.tanh(3 * LP(sum(voice(r, 2.6, f, 'oh', 'ah', .1, .006) for f in (36.7, 37, 51.9, 73.4, 103.8)), 1800)))
+    return master(shelf(room(mix([(R['boss_slam']['fn'](r, 0), 0, 0), (ch, -3, .005), (br, -4, .01), (choir(r, 2.4, [146.8, 155.6, 207.7, 293.7], 'ah', 'oh', 3), -7, .05), (S(S1, 'bell_01', .25), -6, 0), (S(S1, 'gong_01', .35), -5, 0), (sub(70, 27, 2.2, .3, 3, 6), -1, 0)]), r, 1.8, -12), 6000, 2), 2.6, tail=1.2, maxd=3.2, amt=.2)
 @sfx('boss_hit', 3, -8, 128)
 def f(r, i): c = slice_core(r, i, 1.3); return master(shelf(mix([(R['slice_bone']['fn'](r, i), 0, 0), (hitn(pick((2, 20, 8), i)), -2, 0), (sub(200, 38, .4, .04, 3), 1, 0), (pale(r, S(C2, pick(('roar_04', 'grunt_07', 'grunt_08'), i), .6), 90, .4, .4), -7, .03), (HP(splat(pick((2, 1, 6), i), rate=.8), 300), -5, .03)]), 6000, 1.5), 2.3, tail=.25, maxd=.8)
 @sfx('boss_phase', 2, -6, 128)
 def f(r, i):
-    c = colossus(r, pick(('roar_06', 'roar_05'), i), pick(('monster_06', 'roar_03'), i), pick((.55, .5), i), 1.7, 60); y = mix([(R['boss_slam']['fn'](r, i), -2, 0), (c, 0, .05), (guitar(r, [E2 / 2, E2, E2 * 2 ** (i and 6 / 12 or 1 / 12)], 2.0, 14, 0, 4), -6, 0), (pale(r, S(C1, 'scream_01', .55), 100, .5), -8, .1), (splat(5, rate=.6), -6, .1)])
+    c = colossus(r, pick(('roar_06', 'roar_05'), i), pick(('monster_06', 'roar_03'), i), pick((.55, .5), i), 1.7, 60); y = mix([(R['boss_slam']['fn'](r, i), -2, 0), (c, 0, .05), (guitar(r, [ROOT / 2, ROOT, ROOT * 2 ** (i and 6 / 12 or 1 / 12)], 2.0, 14, 0, 4), -6, 0), (pale(r, S(C1, 'scream_01', .55), 100, .5), -8, .1), (splat(5, rate=.6), -6, .1)])
     return master(shelf(room(y, r, 1.2, -14), 6000, 2), 2.5, tail=.7, maxd=2.2, amt=.2)
 @sfx('boss_die', 1, -4.5, 128)
 def f(r, i):
     c = colossus(r, 'roar_05', 'scream_02', .42, 2.4, 50); ex = EXS(); o = r.permutation(len(ex)); u = np.arange(len(c)) / len(c); k = np.arange(len(c)) * 1.0; warp = np.cumsum(1.15 - .55 * u); c = np.interp(warp, k, c, right=0)
-    y = mix([(R['slice_final']['fn'](r, 0), 0, 0), (sub(260, 24, 2.0, .15, 3.5), 1, 0), (c, -1, .12), *[(ex[o[j % len(ex)]], -5 - j * .5, .25 + .15 * j) for j in range(10)], (wetb(1, rate=.55), -3, .3), (R['wineskin_burst']['fn'](r, 1), -1, 1.5), (S('cave-in', 'cave', 1, dur=1.6), -9, 1.5), (S(S1, 'bell_01', .22), -8, 1.5), (guitar(r, [E2 / 2, E2, E2 * 1.5], 2.2, 14, 0, 4), -7, 1.5)])
+    y = mix([(R['slice_final']['fn'](r, 0), 0, 0), (sub(260, 24, 2.0, .15, 3.5), 1, 0), (c, -1, .12), *[(ex[o[j % len(ex)]], -5 - j * .5, .25 + .15 * j) for j in range(10)], (wetb(1, rate=.55), -3, .3), (R['wineskin_burst']['fn'](r, 1), -1, 1.5), (S('cave-in', 'cave', 1, dur=1.6), -9, 1.5), (S(S1, 'bell_01', .22), -8, 1.5), (guitar(r, [ROOT / 2, ROOT, ROOT * 1.5], 2.2, 14, 0, 4), -7, 1.5)])
     return master(shelf(room(y, r, 1.6, -14), 6000, 2), 2.8, tail=1.1, maxd=3.9, amt=.2)
 
 # ---------------------------------------------------------------- stone
@@ -357,13 +357,13 @@ def f(r, i):
 # ---------------------------------------------------------------- meta
 @sfx('stage_clear', 1, -8, 128)
 def f(r, i):
-    q = .15; g = np.zeros(n_(3.2)); seq = [(0, E2, .13), (q, E2, .13), (2 * q, E2 * 2 ** (3 / 12), .28), (4 * q, E2 * 2 ** (-2 / 12), .28), (6 * q, E2, 2.1)]; hits = []
+    q = .15; g = np.zeros(n_(3.2)); seq = [(0, ROOT, .13), (q, ROOT, .13), (2 * q, ROOT * 2 ** (3 / 12), .28), (4 * q, ROOT * 2 ** (-2 / 12), .28), (6 * q, ROOT, 2.1)]; hits = []
     for t, f, d in seq: x = guitar(r, [f / 2, f, f * 1.5, f * 2], d, 14, .25 if d < .2 else 0, 4); a = n_(t); g[a:a + len(x)] += x; hits += [(hitn(35), -5, t), (blade(2, .6, hp=1200), -12, t)]
-    return master(shelf(room(mix([(g, 0, 0), *hits, (steel(r, 164.8, 1.8, 1.6, .8, lo=400), -10, 6 * q), (sub(160, 41.2, 1.3, .06, 3), 0, 6 * q), (choir(r, 1.9, [164.8, 246.9, 329.6], 'ah', None, 3), -8, 6 * q)]), r, 1.2, -14), 6000, 2), 2.0, tail=1.0, maxd=3.0, amt=.2)
+    return master(shelf(room(mix([(g, 0, 0), *hits, (steel(r, 146.8, 1.8, 1.6, .8, lo=400), -10, 6 * q), (sub(160, 36.7, 1.3, .06, 3), 0, 6 * q), (choir(r, 1.9, [146.8, 220, 293.7], 'ah', None, 3), -8, 6 * q)]), r, 1.2, -14), 6000, 2), 2.0, tail=1.0, maxd=3.0, amt=.2)
 @sfx('rank_up', 6, -8.5, 128)
 def f(r, i):
     """SPOTLESS -> DYED: the chord climbs, the drive, weight and gore pile on."""
-    f = E2 * 2 ** ((0, 1, 3, 5, 7, 12)[i] / 12); d = (.45, .5, .6, .7, .85, 1.5)[i]; g = guitar(r, [f / 2, f, f * 1.5, f * 2][:3 + (i > 1)], d, 7 + 2.5 * i, .5 - .1 * i, 3)
+    f = ROOT * 2 ** ((0, 1, 3, 5, 7, 12)[i] / 12); d = (.45, .5, .6, .7, .85, 1.5)[i]; g = guitar(r, [f / 2, f, f * 1.5, f * 2][:3 + (i > 1)], d, 7 + 2.5 * i, .5 - .1 * i, 3)
     L = [(g, 0, .002), (click(r, 1.5, 3000), -4, 0), (sub(200, 45 - 2 * i, .2 + .1 * i, .03, 2 + .3 * i), -3 + .8 * i, 0), (blade(i, .95 - .08 * i, hp=900), -10 + i, 0), (hitn(pick((26, 25, 33, 24, 21, 35), i)), -4 + .6 * i, 0)]
     if i >= 2: L += [(steel(r, f * 2, .5 + .2 * i, .8, .8, lo=500), -14 + i, 0)]
     if i >= 3: L += [(splat(pick((2, 5, 3), i), rate=.9), -10 + i, .01), (S(C2, 'roar_06', .9 - .07 * i), -14 + 1.6 * i, .02)]
@@ -374,9 +374,9 @@ def f(r, i): return master(mix([(S(SW, 'sword.3.', 1.1, hp=3000, dur=.06), 0, 0)
 @sfx('ui_click', 2, -18, 128)
 def f(r, i): return master(mix([(click(r, 1, 3500), 0, 0), (blade(i + 3, .8, hp=600, dur=.22), -3, 0), (sub(190, 70, .1, .015, 2), -1, 0), (towel(pick((23, 15), i), rate=1.3, dur=.06), -5, 0)]), 1.6, tail=.08, maxd=.24)
 @sfx('ui_pick', 1, -9, 128)
-def f(r, i): return master(shelf(room(mix([(R['slice_flesh']['fn'](r, 1), -1, 0), (guitar(r, [E2 / 2, E2, E2 * 1.5, E2 * 2], .8, 13, 0, 3), -3, 0), (steel(r, 329.6, 1, .9, .9, lo=500), -9, 0), (sub(200, 41, .5, .04, 3), 0, 0), (splat(2, rate=.9), -6, .03)]), r, .6, -17), 6000, 1.5), 2.1, tail=.3, maxd=1.1)
+def f(r, i): return master(shelf(room(mix([(R['slice_flesh']['fn'](r, 1), -1, 0), (guitar(r, [ROOT / 2, ROOT, ROOT * 1.5, ROOT * 2], .8, 13, 0, 3), -3, 0), (steel(r, 293.7, 1, .9, .9, lo=500), -9, 0), (sub(200, 41, .5, .04, 3), 0, 0), (splat(2, rate=.9), -6, .03)]), r, .6, -17), 6000, 1.5), 2.1, tail=.3, maxd=1.1)
 @sfx('ui_error', 1, -18)
-def f(r, i): return master(mix([(guitar(r, [E2 * .5, E2 * .53], .2, 10, .8, 1), 0, 0), (S(MM, 'collision_09', .6), -4, 0), (sub(110, 60, .12, .02), -3, 0)]), 1.5, tail=.08, maxd=.28)
+def f(r, i): return master(mix([(guitar(r, [ROOT * .5, ROOT * .53], .2, 10, .8, 1), 0, 0), (S(MM, 'collision_09', .6), -4, 0), (sub(110, 60, .12, .02), -3, 0)]), 1.5, tail=.08, maxd=.28)
 
 # ---------------------------------------------------------------- ambience: stereo, exactly periodic
 def bed(r, L, parts):

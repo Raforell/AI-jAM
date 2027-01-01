@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Download CC0 sound packs from opengameart.org into a work dir.
-usage: fetch_oga.py WORKDIR slug [slug...]
+usage: python -u fetch_oga.py WORKDIR [slug ...]   (default: every pack in packs.txt)
 A page is skipped unless its licence field says CC0. Each pack is unpacked in its own empty dir;
 only audio files are kept. Page metadata goes to WORKDIR/meta.json (used for docs/CREDITS.md)."""
 import sys, re, os, json, html, subprocess, zipfile, shutil, urllib.parse
 AUDIO = ('.wav', '.ogg', '.flac', '.mp3', '.aif', '.aiff')
-work, slugs = sys.argv[1], sys.argv[2:]
+work = sys.argv[1]
+slugs = sys.argv[2:] or open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'packs.txt')).read().split()
+os.makedirs(os.path.join(work, 'dl'), exist_ok=True); os.makedirs(os.path.join(work, 'un'), exist_ok=True)
 mp = os.path.join(work, 'meta.json')
-print = __import__('functools').partial(print, flush=True)
 meta = json.load(open(mp)) if os.path.exists(mp) else {}
 curl = lambda u, *a: subprocess.run(['curl', '-sL', '--max-time', '600', *a, u], capture_output=True).stdout
 for s in slugs:
