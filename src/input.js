@@ -24,7 +24,9 @@ export class Input {
   flick() { if (this.forceFlick) { const f = this.forceFlick; this.forceFlick = null; return f; } const now = performance.now(); let x = 0, y = 0; for (const h of this.hist) if (now - h[0] < 95) { x += h[1]; y += h[2]; } return { x, y, m: Math.hypot(x, y) }; }
   gamepad(dt) {
     if (this.noLock && this.enabled && this.ex !== undefined) this.dx += (this.ex < .06 ? -900 : this.ex > .94 ? 900 : 0) * dt;
-    const g = [...(navigator.getGamepads?.() || [])].find(Boolean); if (!g || !this.enabled) { this.pad = null; return; } const dz = v => Math.abs(v) < .16 ? 0 : v, b = i => g.buttons[i]?.pressed, n = { x: dz(g.axes[0]), z: -dz(g.axes[1]), atk: b(2) || b(7), throw: b(6) || b(3), jump: b(0), dash: b(1) || b(5), slide: b(4) || b(10), wave: b(3) && !b(6) ? 0 : b(13), red: b(11) };
+    const g = [...(navigator.getGamepads?.() || [])].find(Boolean); if (!g) { this.pad = null; return; }
+    { const b = i => !!g.buttons[i]?.pressed, now = { up: b(12) || g.axes[1] < -.6, down: b(13) || g.axes[1] > .6, left: b(14) || g.axes[0] < -.6, right: b(15) || g.axes[0] > .6, ok: b(0), back: b(1), start: b(9) }, was = this.mp || now; this.mp = now; for (const k in now) if (now[k] && !was[k]) this.onMenu?.(k); }
+    if (!this.enabled) { this.pad = null; return; } this.noLock || (this.locked = true); const dz = v => Math.abs(v) < .16 ? 0 : v, b = i => g.buttons[i]?.pressed, n = { x: dz(g.axes[0]), z: -dz(g.axes[1]), atk: b(2) || b(7), throw: b(6) || b(3), jump: b(0), dash: b(1) || b(5), slide: b(4) || b(10), wave: b(3) && !b(6) ? 0 : b(13), red: b(11) };
     for (const k of ['atk', 'throw', 'jump', 'dash', 'slide', 'wave', 'red']) if (n[k] && !this.pad?.[k]) this.pressed.add(k); this.pad = n; const rx = dz(g.axes[2]), ry = dz(g.axes[3]); this.dx += rx * Math.abs(rx) * 1500 * dt; this.dy += ry * Math.abs(ry) * 1000 * dt;
   }
   end() { this.pressed.clear(); this.dx = this.dy = 0; }

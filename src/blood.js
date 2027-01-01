@@ -42,7 +42,7 @@ export class Blood {
       g.setAttribute('a', new THREE.InstancedBufferAttribute(new Float32Array(MAXS * 4), 4)); g.setAttribute('b', new THREE.InstancedBufferAttribute(new Float32Array(MAXS * 4), 4)); g.instanceCount = 0;
       const m = new THREE.ShaderMaterial({ uniforms: { t: { value: this.atlas }, s: { value: size } }, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: blend, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
         vertexShader: `${QV} uniform float s; varying vec4 vB; void main(){ vUv=position.xy+.5; vB=b; float c=cos(a.w),n=sin(a.w); vec2 p=position.xy*a.z*vec2(b.w,1.); p=vec2(p.x*c-p.y*n,p.x*n+p.y*c)+a.xy; gl_Position=vec4(p/s*2.,0.,1.); }`,
-        fragmentShader: `varying vec2 vUv; varying vec4 vB; uniform sampler2D t; ${cellUV} void main(){ float k; if(vB.x<0.){ k=smoothstep(1.,.55,length(vUv-.5)*2.); } else k=texture2D(t,cell(vB.x,vUv)).r; gl_FragColor=vec4(vB.y*k,vB.z*k,0.,0.); }` });
+        fragmentShader: `varying vec2 vUv; varying vec4 vB; uniform sampler2D t; ${cellUV} void main(){ float k; if(vB.x<-2.) k=1.; else if(vB.x<0.){ k=smoothstep(1.,.55,length(vUv-.5)*2.); } else k=texture2D(t,cell(vB.x,vUv)).r; gl_FragColor=vec4(vB.y*k,vB.z*k,0.,0.); }` });
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; const sc = new THREE.Scene(); sc.add(mesh); return { g, sc, n: 0 };
     };
     this.add = mk(THREE.AddEquation); this.sub = mk(THREE.ReverseSubtractEquation); this.cam = new THREE.Camera();
@@ -103,16 +103,19 @@ export class Blood {
   burst(p, dir, n, speed = 9, spread = .6, size = .07) {
     for (let i = 0; i < n; i++) {
       const k = .25 + rnd() * .95, a = rnd() * 6.283, c = rnd() * 2 - 1, s = Math.sqrt(1 - c * c) * spread;
-      this.drop(p.x + rr(-.2, .2), p.y + rr(-.2, .2), p.z + rr(-.2, .2), (dir.x + Math.cos(a) * s) * speed * k, (dir.y + c * spread) * speed * k + 1.5, (dir.z + Math.sin(a) * s) * speed * k, size * (.2 + rnd() * rnd() * rnd() * 1.15), rnd() < .6 ? 1 : 0);
+      this.drop(p.x + rr(-.2, .2), p.y + rr(-.2, .2), p.z + rr(-.2, .2), (dir.x + Math.cos(a) * s) * speed * k, (dir.y + c * spread) * speed * k + 1.5, (dir.z + Math.sin(a) * s) * speed * k, size * (.2 + rnd() * rnd() * rnd() * 1.15), rnd() < .38 ? 1 : 0);
     }
   }
   // drawn ink splash in the air, readable for a few frames: sells the cut
-  puff(p, size, rot = rnd() * 6.28, life = .16, stretch = 1, cell = -1) { if (this.puffs.length < 64) this.puffs.push({ x: p.x, y: p.y, z: p.z, s: size, r: rot, t: 0, l: life, st: stretch, c: cell < 0 ? (stretch > 1.3 ? 10 + Math.floor(rnd() * 6) : Math.floor(rnd() * 10)) : cell }); }
+  puff(p, size, rot = rnd() * 6.28, life = .16, stretch = 1, cell = -1) { size *= 1 / (1 + this.puffs.length * .22); if (this.puffs.length < 64) this.puffs.push({ x: p.x, y: p.y, z: p.z, s: size, r: rot, t: 0, l: life, st: stretch, c: cell < 0 ? (stretch > 1.3 ? 10 + Math.floor(rnd() * 6) : Math.floor(rnd() * 10)) : cell }); }
   wallSplat(x, y, z, nx, nz, size) {
     const i = (this.wi % MAXW) * 4; this.wi++; const A = this.wall.g.attributes; A.a.array.set([x, y, z, size], i); A.b.array.set([nx, nz, 0, Math.floor(rnd() * 10)], i);
     A.a.needsUpdate = A.b.needsUpdate = true; this.wall.g.instanceCount = Math.min(this.wi, MAXW);
   }
+  // blood ages: fresh is bright and worth drinking, old is a dark stain. keeps the floor readable too
+  age(dt) { this.ageT = (this.ageT || 0) + dt; if (this.ageT < .4) return; this.ageT = 0; const a = .018; for (let i = 0; i < this.wet.length; i++) if (this.wet[i] > 0) this.wet[i] = Math.max(0, this.wet[i] - a); const q = this.sub; if (q.n < MAXS) { const i = q.n++ * 4; q.g.attributes.a.array.set([0, 0, this.size * 1.1, 0], i); q.g.attributes.b.array.set([-3, a, 0, 1], i); } }
   update(dt, world) {
+    this.age(dt);
     const d = this.d; let n = 0;
     for (let i = d.length - 1; i >= 0; i--) {
       const o = d[i]; o.t += dt; o.vy -= 24 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
@@ -120,7 +123,7 @@ export class Blood {
       if (!dead && o.p) { const h = world.wallHit(o.x, o.y, o.z); if (h) { this.wallSplat(h.x, o.y, h.z, h.nx, h.nz, clamp(o.s * 11, .35, 2.2) * rr(.7, 1.4)); dead = true; } }
       if (!dead && o.y < 3.5 && o.vy < 0) {
         const g = world.ground(o.x, o.z, o.y + .6); if (o.y <= g + .02) {
-          dead = true; if (o.p) { const sp = Math.hypot(o.vx, o.vz), st = sp > 7; this.stamp(o.x, o.z, clamp(o.s * 30, .5, 3) * rr(.8, 1.5), st ? { cell: 10 + Math.floor(rnd() * 6), rot: Math.atan2(o.vz, o.vx), stretch: 1.5, wet: .7 } : undefined); }
+          dead = true; if (o.p) { const sp = Math.hypot(o.vx, o.vz), st = sp > 7; this.stamp(o.x, o.z, clamp(o.s * 26, .45, 2.4) * rr(.8, 1.5), st ? { cell: 10 + Math.floor(rnd() * 6), rot: Math.atan2(o.vz, o.vx), stretch: 1.5, wet: .7 } : undefined); }
         }
       }
       if (dead) { this.pool.push(o); d[i] = d[d.length - 1]; d.pop(); }

@@ -14,12 +14,12 @@ export class Player {
     this.arcs = [0, 1, 2].map(() => this.mkArc()); this.ai = 0;
     this.fly = new THREE.Mesh(swordGeo(), this.k.smat); this.fly.castShadow = true; this.fly.visible = false; G.scene.add(this.fly);
     this.chain = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1, 5), new THREE.MeshBasicMaterial({ color: 0x0a0a0c })); this.chain.visible = false; G.scene.add(this.chain);
-    this.base = { maxHp: 100, dmg: 1, reach: 1, speed: 1, soakMul: 1, healMul: 1, waveCost: 34, waves: 1, dashes: 2, throwBounce: 0, slamMul: 1, parryWin: .17, redTime: 8, resliceSoak: 1, bleed: 1, chargeMul: 1, airDmg: 1, lifesaver: 0, thorns: 0, explode: 0, spin: 0, magnet: 1 };
+    this.base = { maxHp: 100, dmg: 1, reach: 1, speed: 1, soakMul: 1, healMul: 1, waveCost: 34, waves: 1, dashes: 2, throwBounce: 0, slamMul: 1, parryWin: .17, redTime: 8, resliceSoak: 1, bleed: 1, chargeMul: 1, airDmg: 1, lifesaver: 0, thorns: 0, explode: 0, spin: 0, magnet: 1, swordL: 1, swordW: 1, fell: 0, edge: 0, fan: 0, mill: 0, meteor: 0, step: 0, scythe: 0, capeK: 1, drink: 1, redKill: 0, jumps: 2, size: 1 }; this.fans = [0, 1].map(() => { const m = new THREE.Mesh(this.fly.geometry, this.k.smat); m.visible = false; G.scene.add(m); return m; });
     this.reset();
   }
   reset() { this.s = { ...this.base }; this.hp = this.s.maxHp; this.soak = 0; this.red = 0; this.place(0, 0, 0); this.dead = false; this.gore = 0; }
   place(x, z, yaw = 0, y = 0) {
-    this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.yaw = this.face = yaw; this.ground = true; this.jumps = 0; this.dashes = this.s.dashes; this.dashT = 0; this.dashCd = 0; this.inv = 0; this.slide = 0; this.slam = 0; this.sw = null; this.combo = 0; this.comboT = 0; this.charge = -1; this.clock ||= 0; this.lastSwing = -9; this.lifts = 3; this.earned = 0; this.buf = 0; this.sword = null; this.yankT = 0; this.stepT = 0; this.ph = 0; this.air = 0; this.cape.fresh = true; this.hurtT = 0; this.coyote = 0; this.landT = 0; this.lastHurt = null; this.fly.visible = false; this.chain.visible = false; this.slideSnd?.stop(); this.slideSnd = null; this.chSnd?.stop(); this.chSnd = null;
+    this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.yaw = this.face = yaw; this.ground = true; this.jumps = 0; this.dashes = this.s.dashes; this.dashT = 0; this.dashCd = 0; this.inv = 0; this.slide = 0; this.slam = 0; this.sw = null; this.edgeN = 0; this.cutT = 0; this.combo = 0; this.comboT = 0; this.charge = -1; this.clock ||= 0; this.lastSwing = -9; this.lifts = 3; this.earned = 0; this.buf = 0; this.sword = null; this.yankT = 0; this.stepT = 0; this.ph = 0; this.air = 0; this.cape.fresh = true; this.hurtT = 0; this.coyote = 0; this.landT = 0; this.lastHurt = null; this.fly.visible = false; this.chain.visible = false; this.slideSnd?.stop(); this.slideSnd = null; this.chSnd?.stop(); this.chSnd = null;
   }
   mkArc() { // the crescent: analytic ribbon, rebuilt while the blade moves
     const n = 30, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); const uv = [], ix = []; for (let i = 0; i < n; i++) { uv.push(i / (n - 1), 0, i / (n - 1), 1); if (i < n - 1) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
@@ -46,7 +46,7 @@ export class Player {
     S.hang = !this.ground && this.lift(1); if (S.hang) this.vel.y = Math.max(this.vel.y, 1.2);
     S.f = fwd(this.face).multiplyScalar(Math.cos(S.pitch)).setY(Math.sin(S.pitch)).normalize(); const R = V().crossVectors(S.f, UP).normalize(), U = V().crossVectors(R, S.f);
     S.d = V().addScaledVector(R, Math.cos(phi)).addScaledVector(U, Math.sin(phi)).normalize(); S.N = V().crossVectors(S.f, S.d).normalize();
-    G.snd(heavy ? 'swing_heavy' : 'swing_light', { gain: heavy ? 1 : .8, rate: kind === 'spin' ? .85 : 1 }); S.arc.t = 0; S.arc.o.visible = true; S.arc.o.material.uniforms.c.value.setRGB(...(this.isRed || this.soak > 85 ? [.85, 0, .03] : [1, 1, 1]));
+    G.snd(heavy ? 'swing_heavy' : 'swing_light', { gain: heavy ? 1 : .8, rate: kind === 'spin' ? .85 : 1 }); S.arc.t = 0; S.arc.o.visible = true; S.reach *= kind === 'light' ? 1 : 1; if (this.s.edge && ++this.edgeN % 4 === 0) S.free = true; S.arc.o.material.uniforms.c.value.setRGB(...(this.isRed || this.soak > 85 ? [.85, 0, .03] : [1, 1, 1]));
     G.stat.swings++;
   }
   // three cuts of hang time per jump; hitting something earns one back, up to a cap
@@ -59,7 +59,7 @@ export class Player {
   }
   recall() { const s = this.sword; if (!s || s.st === 'back') return; s.st = 'back'; s.hit.clear(); s.stuck = null; s.t = 0; this.G.snd('yank', { pos: s.p, gain: .6 }); s.loop ||= this.G.sndLoop('sword_spin_loop', { gain: .6, pos: s.p }); }
   yank() { const s = this.sword; if (!s) return; this.yankT = 1.2; this.slide = 0; this.slam = 0; this.ground = false; this.inv = Math.max(this.inv, .3); this.G.snd('yank'); this.G.cam.kick(.3); this.yankFrom = this.pos.clone(); }
-  catchSword(quiet) { const s = this.sword; if (!s) return; s.loop?.stop(.05); this.sword = null; this.fly.visible = false; this.chain.visible = false; if (!quiet) { this.G.snd('recall_catch'); this.G.cam.kick(.18); } }
+  catchSword(quiet) { const s = this.sword; if (!s) return; for (const m of this.fans) m.visible = false; s.loop?.stop(.05); this.sword = null; this.fly.visible = false; this.chain.visible = false; if (!quiet) { this.G.snd('recall_catch'); this.G.cam.kick(.18); } }
   addSoak(v) { const o = this.soak; this.soak = clamp(this.soak + v * this.s.soakMul, 0, 100); if (o < 100 && this.soak >= 100) { this.G.snd('cape_soak_full'); this.G.ui.capeFull(); } }
   heal(v) { if (this.dead) return; this.hp = Math.min(this.s.maxHp, this.hp + v * this.s.healMul); }
   wave(free) {
@@ -92,7 +92,7 @@ export class Player {
     const wet = this.ground ? G.blood.wetAt(this.pos.x, this.pos.z) : 0; this.onWet = wet;
 
     if (ctl) {
-      if (I.hit('jump')) { if (this.ground || this.coyote > 0) { this.vel.y = 11.2; if (this.slide) { this.vel.x *= 1.12; this.vel.z *= 1.12; } this.ground = false; this.coyote = 0; this.jumps = 1; this.slide = 0; G.snd('jump'); } else if (this.jumps < 2) { this.vel.y = 10.4; this.jumps = 2; this.slam = 0; if (mag) { const v = Math.max(9, Math.hypot(this.vel.x, this.vel.z)); this.vel.x = wish.x * v; this.vel.z = wish.z * v; } G.snd('doublejump'); this.flip = .42; } }
+      if (I.hit('jump')) { if (this.ground || this.coyote > 0) { this.vel.y = 11.2; if (this.slide) { this.vel.x *= 1.12; this.vel.z *= 1.12; } this.ground = false; this.coyote = 0; this.jumps = 1; this.slide = 0; G.snd('jump'); } else if (this.jumps < s.jumps) { this.vel.y = 10.4; this.jumps++; this.lifts = Math.max(this.lifts, 1); this.slam = 0; if (mag) { const v = Math.max(9, Math.hypot(this.vel.x, this.vel.z)); this.vel.x = wish.x * v; this.vel.z = wish.z * v; } G.snd('doublejump'); this.flip = .42; } }
       if (I.hit('dash') && this.dashes > 0 && this.dashT <= 0) { this.dashes--; this.dashCd = .75; this.dashT = .17; this.inv = Math.max(this.inv, .24); const d = mag ? wish : fwd(cy); this.vel.set(d.x * 27, this.ground ? 0 : 1.5, d.z * 27); this.slam = 0; this.sw = this.sw && this.sw.t < this.sw.wind ? null : this.sw; G.snd('dash'); G.cam.kick(.12); if (wet > .2) this.addSoak(3); }
       if (I.hit('slide')) { if (!this.ground && this.pos.y - w.ground(this.pos.x, this.pos.z, this.pos.y + .3) > 1.3) { this.slam = 1; this.slamY = this.pos.y; this.sw = null; this.vel.set(this.vel.x * .3, -46, this.vel.z * .3); G.snd('slam_dive'); } else this.wantSlide = .2; }
       this.wantSlide = Math.max(0, (this.wantSlide || 0) - dt);
@@ -106,7 +106,7 @@ export class Player {
       if (this.buf > 0 && free && !this.slam && this.armed && this.yankT <= 0 && this.charge < 0) { this.buf = 0; this.startSwing(); }
       if (I.held('atk') && this.armed && this.yankT <= 0 && !this.slam) { this.holdT = (this.holdT || 0) + dt; if (this.holdT > .26 && free && this.charge < 0) { this.charge = 0; this.sw = null; this.chSnd = G.sndLoop('charge_loop', { gain: .5 }); } }
       if (this.charge >= 0) { const o = this.charge; this.charge = Math.min(1, this.charge + dt * 1.9 * s.chargeMul); if (o < 1 && this.charge >= 1) { G.snd('charge_ready'); G.sparks(this.center.add(V(0, .9, 0)), 8); } this.chSnd?.set({ rate: .8 + this.charge * .6 }); this.face = dampAngle(this.face, cy, 12, dt);
-        if (!I.held('atk') || !this.armed || this.slam) { const c = this.charge; this.charge = -1; this.chSnd?.stop(); this.chSnd = null; this.holdT = 0; if (this.armed && !this.slam) this.startSwing('spin', this.ground ? Math.PI + .12 : Math.PI, { power: c, noFlick: true }); } }
+        if (!I.held('atk') || !this.armed || this.slam || s.mill && this.charge >= 1) { const c = this.charge; this.charge = -1; this.chSnd?.stop(); this.chSnd = null; this.holdT = 0; if (this.armed && !this.slam) this.startSwing('spin', this.ground ? Math.PI + .12 : Math.PI, { power: c, noFlick: true }); } }
     }
     if (this.dashes < s.dashes && this.dashCd <= 0) { this.dashes++; this.dashCd = .55; }
 
@@ -114,11 +114,11 @@ export class Player {
     const spd = 9.4 * s.speed * (this.isRed ? 1.25 : 1) * (this.charge >= 0 ? .55 : 1); const hv = Math.hypot(this.vel.x, this.vel.z); this.lunge = Math.max(0, (this.lunge || 0) - dt);
     if (this.yankT > 0) { this.yankT -= dt; const t = this.sword; if (!t) this.yankT = 0; else { const d = V().subVectors(t.p, this.center), L = d.length(); if (L < 2.2 || this.yankT <= 0) { this.yankT = 0; d.normalize(); const foe = t.stuck; this.catchSword(); this.vel.copy(d).multiplyScalar(13); this.vel.y = Math.max(this.vel.y, 5.5); this.jumps = 1; this.inv = Math.max(this.inv, .3); this.startSwing('yank', -1.35, { noFlick: true }); } else { d.multiplyScalar(1 / L); this.vel.copy(d).multiplyScalar(44); this.face = yawOf(d.x, d.z); } } }
     else if (this.slam) { this.vel.y = -46; this.vel.x = damp(this.vel.x, wish.x * 7, 5, dt); this.vel.z = damp(this.vel.z, wish.z * 7, 5, dt); }
-    else if (this.dashT > 0) { this.dashT -= dt; if (this.dashT <= 0) { const k = Math.min(1, 15 / (hv || 1)); this.vel.x *= k; this.vel.z *= k; } }
+    else if (this.dashT > 0) { this.dashT -= dt; if (s.step) this.bodyCut(dt, 2, 2, 'BLOODSTEP', null, 1.1); if (this.dashT <= 0) { const k = Math.min(1, 15 / (hv || 1)); this.vel.x *= k; this.vel.z *= k; } }
     else if (this.slide) {
       this.slide += dt; const boost = wet > .2, target = boost ? 23 : 13.5; let v = hv; v = damp(v, target, boost ? 5 : 1.1, dt); if (!boost) v -= dt * 3;
       if (mag) { const a = dampAngle(yawOf(this.vel.x, this.vel.z), yawOf(wish.x, wish.z), 3.6, dt); this.sdir = fwd(a); } else this.sdir = V(this.vel.x, 0, this.vel.z).normalize(); this.vel.x = this.sdir.x * v; this.vel.z = this.sdir.z * v;
-      const got = G.blood.dry(this.pos.x, this.pos.z, .95, dt * 4.5); if (got > 0) { this.addSoak(got * .42); this.heal(got * .34); this.gore = Math.min(1, this.gore + got * .004); G.stat.drunk += got; this.healT = (this.healT || 0) + got; if (this.healT > 9) { this.healT = 0; if (this.hp < s.maxHp) G.snd('heal_tick', { gain: .35 }); } }
+      const got = G.blood.dry(this.pos.x, this.pos.z, .95 * s.drink, dt * 4.5); if (s.scythe) this.bodyCut(dt, 1.9, 1.3, 'LEG DAY', V(0, 1, 0), .35); if (got > 0) { this.addSoak(got * .42); this.heal(got * .34); this.gore = Math.min(1, this.gore + got * .004); G.stat.drunk += got; this.healT = (this.healT || 0) + got; if (this.healT > 9) { this.healT = 0; if (this.hp < s.maxHp) G.snd('heal_tick', { gain: .35 }); } }
       if (boost) { for (let i = 0; i < 2; i++) { const sd = rnd() < .5 ? -1 : 1, r = V(-this.sdir.z, 0, this.sdir.x); G.blood.drop(this.pos.x + r.x * sd * .3, this.pos.y + .1, this.pos.z + r.z * sd * .3, r.x * sd * rr(2, 6) + this.vel.x * .35, rr(1.5, 5), r.z * sd * rr(2, 6) + this.vel.z * .35, rr(.03, .09), rnd() < .25 ? 1 : 0); } }
       this.slideSnd ||= G.sndLoop('slide_loop', { gain: .1 }); this.slideSnd?.set({ gain: boost ? .8 : .25, rate: .7 + v / 30 });
       if (!I.held('slide') && this.slide > .22 || v < 7 || !this.ground || !ctl) { this.slide = 0; this.slideSnd?.stop(.12); this.slideSnd = null; }
@@ -136,16 +136,19 @@ export class Player {
 
     this.updateSwing(dt); this.updateSword(dt); this.animate(dt, wish, mag);
   }
-  doSlam() { const G = this.G, H = clamp(this.slamY - this.pos.y, 1, 12), R = (3.6 + H * .32) * this.s.slamMul; G.snd('slam_impact'); G.cam.kick(.55 + H * .05); G.freeze(.07); G.shock(this.pos, R, 1.1 * this.s.slamMul + H * .14, 11 + H * .5, true); this.landT = .3; this.inv = Math.max(this.inv, .2); if (this.onWet > .15 || G.blood.wetAt(this.pos.x, this.pos.z) > .15) { const g = G.blood.dry(this.pos.x, this.pos.z, R * .5, .5); this.addSoak(Math.min(12, g * .14)); this.heal(Math.min(10, g * .15)); for (let i = 0; i < 50; i++) { const a = rnd() * 6.283; G.blood.drop(this.pos.x + Math.cos(a), this.pos.y + .1, this.pos.z + Math.sin(a), Math.cos(a) * rr(3, 10), rr(4, 12), Math.sin(a) * rr(3, 10), rr(.05, .13), 0); } } }
+  doSlam() { const G = this.G, H = clamp(this.slamY - this.pos.y, 1, 12), R = (3.6 + H * .32) * this.s.slamMul; G.snd('slam_impact'); G.cam.kick(.55 + H * .05); G.freeze(.07); G.shock(this.pos, R, 1.1 * this.s.slamMul + H * .14, 11 + H * .5, true); if (this.s.meteor) { const p = this.pos.clone(); G.after(.28, () => { G.shock(p, R * 1.5, 1.6, 12, true); G.snd('wineskin_burst', { pos: p }); G.cam.kick(.4); for (let i = 0; i < 90; i++) { const a = i / 90 * 6.283, q = R * 1.1; G.blood.drop(p.x + Math.cos(a) * q, p.y + .2, p.z + Math.sin(a) * q, Math.cos(a) * 3, rr(8, 16), Math.sin(a) * 3, rr(.05, .13), 1); } }); } this.landT = .3; this.inv = Math.max(this.inv, .2); if (this.onWet > .15 || G.blood.wetAt(this.pos.x, this.pos.z) > .15) { const g = G.blood.dry(this.pos.x, this.pos.z, R * .5, .5); this.addSoak(Math.min(12, g * .14)); this.heal(Math.min(10, g * .15)); for (let i = 0; i < 50; i++) { const a = rnd() * 6.283; G.blood.drop(this.pos.x + Math.cos(a), this.pos.y + .1, this.pos.z + Math.sin(a), Math.cos(a) * rr(3, 10), rr(4, 12), Math.sin(a) * rr(3, 10), rr(.05, .13), 0); } } }
 
+  // dash and slide as a blade: each pass hits a given enemy once
+  bodyCut(dt, r, dmg, label, n, h) { const G = this.G; if (this.clock - (this.bcT || -9) > .25) this.bcHit = new Set(); this.bcT = this.clock; const f = V(this.vel.x, 0, this.vel.z).normalize(), N = n || V(-f.z, .35, f.x).normalize(); for (const e of G.enemies.slice()) { const v = e.vol(this.pos); if (this.bcHit.has(e) || e.st === 'spawn' || Math.hypot(v.p.x - this.pos.x, v.p.z - this.pos.z) > r + v.r || Math.abs(v.p.y - v.h * .5 - this.pos.y) > 1.8) continue; this.bcHit.add(e); const at = v.p.clone(); at.y = Math.min(at.y, this.pos.y + h * (e.scale || 1)); e.hurt({ n: N.clone(), at, push: f, dmg: dmg * this.s.dmg, ang: 0, src: 'body' }); G.landed(this, { hit: 0, dmg }, e, 0, at); if (e.dead) G.style.add(30, label); } }
   updateSwing(dt) {
     const S = this.sw, G = this.G; for (const a of this.arcs) { if (S && S.arc === a && S.t < S.wind + S.act) continue; a.t += dt; a.o.material.uniforms.k.value = clamp(a.t / .2, 0, 1); if (a.t > .2) a.o.visible = false; }
     if (!S) return; S.t += dt; const aT = clamp((S.t - S.wind) / S.act, 0, 1); S.pth = S.th; S.th = lerp(S.a0, S.a1, S.kind === 'spin' ? smooth(aT) : easeSwing(aT));
     if (aT > 0 && !S.done) {
       if (S.pth === 0 && aT < .9) S.pth = S.a0; if (aT >= 1) S.done = true;
       const c = this.center.add(V(0, .12, 0)); this.buildArc(S, c); G.cutSweep(this, S, c, S.pth, S.th);
-      if (this.isRed && !S.fired && S.heavy && aT > .45) { S.fired = true; this.wave(true); }
+      if ((S.free || this.isRed && S.heavy) && !S.fired && aT > .45) { S.fired = true; this.wave(true); }
     }
+    if (S.kind === 'spin' && this.s.mill && S.power > .95 && S.done && G.input.held('atk') && this.armed && !this.slam) { this.startSwing('spin', this.ground ? Math.PI + .12 : Math.PI, { power: 1, noFlick: true }); this.sw.wind = .001; return; }
     if (S.t > S.wind + S.act + S.rec) this.sw = null;
   }
   buildArc(S, c) { const a = S.arc, P = a.o.geometry.attributes.position.array, st = Math.max(S.a0, S.th - (S.kind === 'spin' ? 3.9 : 2.7)); for (let i = 0; i < a.n; i++) { const th = lerp(st, S.th, i / (a.n - 1)), x = Math.cos(th), y = Math.sin(th), r0 = S.reach * .36, r1 = S.reach * 1.02; for (let k = 0; k < 2; k++) { const r = k ? r1 : r0, j = (i * 2 + k) * 3; P[j] = c.x + (S.f.x * x + S.d.x * y) * r; P[j + 1] = c.y + (S.f.y * x + S.d.y * y) * r; P[j + 2] = c.z + (S.f.z * x + S.d.z * y) * r; } } a.o.geometry.attributes.position.needsUpdate = true; a.t = 0; a.o.material.uniforms.k.value = 0; }
@@ -157,7 +160,8 @@ export class Player {
     else if (s.st === 'back') { const d = this.center.sub(s.p), L = d.length(); if (L < 1.5) { this.catchSword(); return; } s.v = d.multiplyScalar(Math.min(70, 34 + s.t * 60) / L); s.p.addScaledVector(s.v, dt); G.cutPath(this, s, prev, s.p); }
     else if (s.stuck) { if (s.stuck.dead) { s.stuck = null; s.st = 'hover'; s.hov = .5; } else s.p.copy(s.stuck.pos).add(s.off); }
     s.loop?.set({ pos: s.p });
-    const f = this.fly; f.position.copy(s.p); const a = s.fwd || s.v.clone().normalize(), b = V().crossVectors(s.N, a).normalize(); const y = s.st === 'stuck' ? a : V().addScaledVector(a, Math.cos(s.rot)).addScaledVector(b, Math.sin(s.rot)), z = s.N, x = V().crossVectors(y, z).normalize(); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, V().crossVectors(x, y))); if (s.st !== 'stuck') f.position.addScaledVector(y, -.7); else f.position.addScaledVector(y, -1.2);
+    const f = this.fly; f.scale.set(this.s.swordW, this.s.swordL, 1); f.position.copy(s.p); const a = s.fwd || s.v.clone().normalize(), b = V().crossVectors(s.N, a).normalize(); const y = s.st === 'stuck' ? a : V().addScaledVector(a, Math.cos(s.rot)).addScaledVector(b, Math.sin(s.rot)), z = s.N, x = V().crossVectors(y, z).normalize(); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, V().crossVectors(x, y))); if (s.st !== 'stuck') f.position.addScaledVector(y, -.7); else f.position.addScaledVector(y, -1.2);
+    if (this.s.fan) { const v = s.v, l = Math.hypot(v.x, v.z) || 1, out = s.st === 'stuck' ? 0 : Math.min(3.4, .6 + s.t * 9); this.fans.forEach((m, i) => { const q = (i ? 1 : -1) * out, o = V(-v.z / l * q, 0, v.x / l * q); m.visible = out > 0; m.scale.copy(f.scale); m.quaternion.copy(f.quaternion); m.position.copy(f.position).add(o); if (out && dt > 0) { const A = prev.clone().add(o), B = s.p.clone().add(o), st = s.st; s.side = true; G.cutPath(this, s, A, B); s.side = false; } }); }
     const h = this.center, d = V().subVectors(s.p, h), L = d.length(); this.chain.visible = this.yankT > 0 || s.st === 'stuck' || s.st === 'back'; this.chain.position.copy(h).addScaledVector(d, .5); this.chain.scale.set(1, L, 1); this.chain.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / (L || 1)));
   }
 
@@ -198,7 +202,7 @@ export class Player {
     for (const q in T) p[q] = damp(p[q], T[q], rate, dt); for (let i = 0; i < 2; i++) { k.feet[i].lerp(F[i], 1 - Math.exp(-(run ? 40 : rate) * dt)); k.footPitch[i] = damp(k.footPitch[i], FP[i], rate, dt); }
     k.grip.lerp(gr, 1 - Math.exp(-sr * dt)); k.dir.lerp(dr, 1 - Math.exp(-sr * dt)).normalize(); if (!Number.isFinite(k.dir.x)) k.dir.copy(dr); k.edge.lerp(ed, 1 - Math.exp(-sr * dt));
     k.handsOnly = !this.armed; if (k.handsOnly) { const sw = run ? Math.sin(this.ph) * .3 : 0; k.empty = [V(-.34, 1 + Math.abs(sw) * .3, -.1 + sw), this.yankT > 0 || this.sword?.t < .2 ? V(.2, 1.45, -.62) : V(.34, 1 + Math.abs(sw) * .3, -.1 - sw)]; } k.sword.visible = this.armed;
-    const big = damp(k.sword.scale.x, this.isRed ? 1.5 : 1, 8, dt); k.sword.scale.setScalar(big);
+    const bl = damp(k.sword.scale.y, (this.isRed ? 1.4 : 1) * this.s.swordL, 8, dt), bw = damp(k.sword.scale.x, (this.isRed ? 1.4 : 1) * this.s.swordW, 8, dt); k.sword.scale.set(bw, bl, Math.min(bw, 1.6)); k.root.scale.setScalar(1.12 * this.s.size); this.cape.scaleK = this.s.capeK * this.s.size;
     if (this.flip > 0) { this.flip -= dt; } k.solve(); k.root.updateMatrixWorld(true);
     k.blood = this.gore * .34; this.gore = Math.max(0, this.gore - dt * .004); this.bladeB = Math.max(.12, (this.bladeB || 0) - dt * .05); k.swordBlood = this.isRed ? 1 : this.bladeB * .6; this.k.smat.userData.u.uGlow.value.setRGB(this.charge >= 1 ? .5 + .2 * Math.sin(G.time * 30) : this.isRed ? .35 : 0, 0, 0);
     const back = fwd(k.root.rotation.y).multiplyScalar(-1), gust = V(-this.vel.x, -this.vel.y * .6, -this.vel.z).multiplyScalar(1.15); if (this.isRed) gust.y += 7; if (this.aura) gust.set(back.z * 9 + back.x * 5, 6 + Math.sin(G.time * 9) * 2, -back.x * 9 + back.z * 5); this.cape.grow = damp(this.cape.grow, this.isRed ? 1.55 : 1, 5, dt); this.cape.update(this.aura || this.brace ? .0166 : Math.min(dt, .033), k.torso, this.pos, back, this.ground ? this.pos.y : this.pos.y - 5, gust); this.cape.soak = this.soak / 100; this.cape.glow = this.isRed ? .5 + .2 * Math.sin(G.time * 9) : this.soak >= 100 ? .16 + .1 * Math.sin(G.time * 6) : 0;

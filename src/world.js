@@ -6,7 +6,7 @@ import { inkMaterial } from './ink.js';
 import { STYLES, pillar } from './places.js';
 
 export const THEMES = {
-  cathedral: { sky: 0xe9e7e2, fog: [26, 95], sun: [.45, .8, .35], sunI: 2.5, amb: 1.25, stone: 0xdedcd6, dark: 0xa9a7a3, floor: 0xe4e2dc, line: 0x8f8d89, amb_: 'amb_cathedral' },
+  cathedral: { sky: 0xe9e7e2, fog: [26, 95], sun: [.45, .8, .35], sunI: 2.5, amb: 1.6, stone: 0xdedcd6, dark: 0xa9a7a3, floor: 0xe4e2dc, line: 0x8f8d89, amb_: 'amb_cathedral' },
   foundry: { sky: 0x16161b, fog: [14, 80], sun: [-.3, .92, .2], sunI: 2.6, amb: 1.35, stone: 0xa3a2a4, dark: 0x66656b, floor: 0xbfbdb8, line: 0x59585c, amb_: 'amb_foundry' },
   heaven: { sky: 0xffffff, fog: [34, 130], sun: [.15, .9, -.4], sunI: 2.8, amb: 1.5, stone: 0xf4f2ec, dark: 0xc9c5bb, floor: 0xf6f4ee, line: 0xb5b1a8, amb_: 'amb_heaven' },
 };

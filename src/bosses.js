@@ -29,7 +29,7 @@ const Boss = (Base) => class extends Base {
 
 // ---------- 1. GORGE: a mountain with a mouth where the belly should be
 export class Gorge extends Boss(Human) {
-  constructor(G, x, z) { super(G, x, z, { name: 'GORGE', hp: 2600, r: 2.3, h: 6.2, speed: 3.6, dmg: 22, scale: 3.3, gk: 'g', bulk: 1.55, vox: 'husk' }); this.pitch = .35; this.rage = 'THE BELLY OPENS'; this.cuts = [[.68, c => this.lop(this.ua[0], c)], [.34, c => this.lop(this.ua[1], c)]]; }
+  constructor(G, x, z) { super(G, x, z, { name: 'GORGE', hp: 2700, r: 2.3, h: 6.2, speed: 3.6, dmg: 18, scale: 3.3, gk: 'g', bulk: 1.55, vox: 'husk' }); this.pitch = .35; this.rage = 'THE BELLY OPENS'; this.cuts = [[.68, c => this.lop(this.ua[0], c)], [.34, c => this.lop(this.ua[1], c)]]; }
   dress() {
     this.belly = this.part(mk(g => { g.ball(.66, 2, W, { s: [1.05, .95, 1], p: [0, .16, -.16] }); g.ball(.3, 1, W, { p: [.3, .5, -.2] }); g.ball(.3, 1, W, { p: [-.3, .5, -.2] }); g.ball(.36, 1, BK, { s: [.95, .5, .4], p: [0, .12, -.72] });
       g.ring(.35, .05, 16, W2, { p: [0, .12, -.8], s: [1, .62, 1] }); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, c = Math.cos(a), q = Math.sin(a); g.spike([c * .33, .12 + q * .2, -.82], [-c * .7, -q * .7, -.6], .034, .15 + .09 * ((i * 5) % 4) / 3, 4, BN); } for (let i = 0; i < 9; i++) { const a = i * 2.4; g.ball(.06 + (i % 3) * .03, 0, W2, { p: [Math.cos(a) * .55, .2 + Math.sin(a * 1.3) * .4, .1 - (i % 4) * .12] }); } }), this.torso);
@@ -50,7 +50,7 @@ export class Gorge extends Boss(Human) {
 
 // ---------- 2. THOUSAND-THROAT: a centipede of torsos. Every threshold makes it shorter
 export class Throat extends Boss(Enemy) {
-  constructor(G, x, z) { super(G, x, z, { name: 'THOUSAND-THROAT', hp: 4300, r: 1.1, h: 2, speed: 9, dmg: 18, fly: true, scale: 1, vox: 'husk' }); this.pos.y = 5; this.rage = 'IT SCREAMS'; this.a = 0; this.cuts = [.86, .72, .58, .44, .3, .16].map(k => [k, c => this.shorten(c)]); }
+  constructor(G, x, z) { super(G, x, z, { name: 'THOUSAND-THROAT', hp: 6600, r: 1.1, h: 2, speed: 9, dmg: 18, fly: true, scale: 1, vox: 'husk' }); this.pos.y = 5; this.rage = 'IT SCREAMS'; this.a = 0; this.cuts = [.86, .72, .58, .44, .3, .16].map(k => [k, c => this.shorten(c)]); }
   build() {
     this.seg = []; this.N = 15; this.sg = []; const body = mk(g => { g.box(1.0, 1.15, .72, W, { tx: 1.25, tz: .9 }); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) g.box(.42, .07, .1, W2, { p: [s * .25, -.3 + i * .2, -.4], r: [0, 0, s * .25] }); for (let i = 0; i < 3; i++) g.cone(.1, .5, 4, GR, { p: [0, -.3 + i * .35, .42], r: [1.2, 0, 0] }); g.ball(.2, 1, BK, { s: [1, 1.5, .6], p: [0, .35, -.36] }); });
     const arm = s => mk(g => { g.cyl(.1, .075, 1.0, 6, W, { p: [s * .45, -.25, 0], r: [0, 0, s * 1.0] }); g.cyl(.075, .05, 1.0, 6, W2, { p: [s * .95, -.95, -.05], r: [.1, 0, s * .12] }); for (let i = -1; i <= 1; i++) g.cone(.035, .4, 4, BK, { p: [s * 1.02 + i * .07, -1.6, -.1], r: [Math.PI, 0, 0] }); }), A = [arm(-1), arm(1)];
@@ -79,7 +79,7 @@ export class Throat extends Boss(Enemy) {
 
 // ---------- 3. WHITE DEATH: your reflection, twice the size, never stained
 export class WhiteDeath extends Boss(Human) {
-  constructor(G, x, z) { super(G, x, z, { name: 'WHITE DEATH', hp: 6000, r: 1.1, h: 4.6, speed: 7, dmg: 21, scale: 2.35, gk: 'z', bulk: 1.3, vox: 'husk' }); this.pitch = .5; this.rage = 'NOW IT BLEEDS'; this.cuts = [[.25, c => this.lop(this.ua[0], c)]]; this.cape = new Cape(G.scene); this.cape.scaleK = 2.35; }
+  constructor(G, x, z) { super(G, x, z, { name: 'WHITE DEATH', hp: 8200, r: 1.1, h: 4.6, speed: 7, dmg: 17, scale: 2.35, gk: 'z', bulk: 1.3, vox: 'husk' }); this.pitch = .5; this.rage = 'NOW IT BLEEDS'; this.cuts = [[.25, c => this.lop(this.ua[0], c)]]; this.cape = new Cape(G.scene); this.cape.scaleK = 2.35; }
   dress() {
     this.sm = inkMaterial('body'); this.swd = this.part(swordGeo(), this.la[1], null, { iron: true, mat: this.sm });
     this.pl = this.part(mk(g => { g.box(.66, .44, .42, 0xffffff, { p: [0, .42, 0], tx: 1.15 }); g.box(.05, .44, .06, GR, { p: [0, .42, -.23] }); for (let i = 0; i < 3; i++) g.box(.6 - i * .08, .05, .44, GR, { p: [0, .2 - i * .08, 0] }); for (const s of [-1, 1]) { g.ball(.23, 1, 0xffffff, { p: [s * .46, .6, 0] }); for (let i = 0; i < 3; i++) g.cone(.05, .42 - i * .08, 4, 0xffffff, { p: [s * (.5 + i * .09), .82 - i * .09, 0], r: [0, 0, -s * (.3 + i * .35)] }); } }), this.torso);

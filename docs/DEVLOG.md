@@ -9,3 +9,5 @@
 - Monster mouths rebuilt, boss death cinematics, baroque cover (v5) using THOUSAND-THROAT's in-game model as reference.
 - Crash found by the bot (deflected orb killing a boss) fixed, regression scenario added.
 - Trailer v1, 48.5 s, recorded from the real game played by the bot (invulnerable). The three boss kills start with the boss at low health.
+- Outside playtest by a fresh AI agent (docs/PLAYTEST.md, score 5.1). Everything in its list addressed except what only a human can judge (sound, mouse feel, real GPU).
+- Three castles with distinct silhouettes, slingshot flight between them (author's idea), 2 new enemies, 16 visible upgrades, readable camera, new cover rendered in the game.

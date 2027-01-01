@@ -11,7 +11,7 @@ const t1 = V(), t2 = V();
 
 export class Enemy {
   constructor(G, x, z, o) {
-    Object.assign(this, { name: 'Pale', hp: 20, r: .5, h: 1.9, speed: 4, dmg: 12, mass: 1, score: 60, blood: 1, scale: 1, fly: false, rangeAtk: 1.9 }, o); this.maxHp = this.hp = this.hp * G.diff.hp * (this.boss || this.name === 'a Husk' ? 1 : [1, 1.35, 1.8][G.act]);
+    Object.assign(this, { name: 'Pale', hp: 20, r: .5, h: 1.9, speed: 4, dmg: 12, mass: 1, score: 60, blood: 1, scale: 1, fly: false, rangeAtk: 1.9 }, o); this.maxHp = this.hp = this.hp * G.diff.hp * (this.boss ? 1 : this.name === 'a Husk' ? [1, 1.5, 2.2][G.act] : [1, 1.7, 2.7][G.act]); if (!this.boss) this.dmg *= [1, 1.1, 1.25][G.act];
     this.G = G; this.pos = V(x, 0, z); this.vel = V(); this.yaw = rnd() * 6.28; this.root = new THREE.Group(); this.root.scale.setScalar(this.scale); this.root.position.copy(this.pos); G.scene.add(this.root);
     this.mat = inkMaterial('body'); this.mat.userData.u.uHs.value = this.scale; this.parts = []; this.st = 'spawn'; this.t = 0; this.ph = rnd() * 6; this.stag = 0; this.cd = rr(.1, .8); this.flash = 0; this.ground = true; this.dead = false; this.cutAt = 0; this.bl = 0; this.air = 0; this.strafe = rnd() < .5 ? -1 : 1; this.hitCd = 0; this.build(); this.mat.userData.u.uDissolve.value = 1;
   }
@@ -39,12 +39,12 @@ export class Enemy {
     const at = o.center ? V(...o.center) : c.at; const n = this.blood * G.player.s.bleed;
     G.blood.burst(at, c.n, 34 * n, 11, .55, .085); G.blood.burst(at, c.n.clone().negate(), 34 * n, 11, .55, .085); G.blood.burst(at, UP, 16 * n, 9, .5, .09);
     G.blood.puff(at, 3.2 * Math.sqrt(this.blood) * this.scale, c.ang, .17, 2.1); G.blood.puff(at, 2.3 * this.scale, undefined, .22);
-    for (let i = 0; i < 3 * n; i++) G.blood.stamp(this.pos.x + rr(-.8, .8), this.pos.z + rr(-.8, .8), rr(2, 3.8) * Math.sqrt(this.blood), { wet: .8 }); const yaw = Math.atan2(c.push.z, c.push.x); G.blood.stamp(this.pos.x + c.push.x * 2, this.pos.z + c.push.z * 2, 5 * Math.sqrt(this.blood), { cell: 10 + Math.floor(rnd() * 6), rot: yaw, stretch: 1.4 });
+    for (let i = 0; i < 2 * n; i++) G.blood.stamp(this.pos.x + rr(-.8, .8), this.pos.z + rr(-.8, .8), rr(1.7, 3) * Math.sqrt(this.blood), { wet: .8 }); const yaw = Math.atan2(c.push.z, c.push.x); G.blood.stamp(this.pos.x + c.push.x * 2, this.pos.z + c.push.z * 1.6, 4 * Math.sqrt(this.blood), { cell: 10 + Math.floor(rnd() * 6), rot: yaw, stretch: 1.4 });
     this.voice('die'); this.onDie?.(c); this.remove(); G.onKill(this, c);
   }
   // the money shot: a clean cut, halves slide along the plane, blood comes only after you have seen it
   bossDie(c) {
-    const G = this.G, n = c.n.clone(); if (n.y < 0) n.negate(); if (n.y > .8) { n.y = .6; n.x += .5; } n.normalize(); const q = this.vol(c.at), at = q.p.clone(), dn = V(n.x, 0, n.z); if (dn.lengthSq() < .01) dn.set(1, 0, 0); dn.normalize();
+    const G = this.G, n = c.n.clone(); if (n.y < 0) n.negate(); if (n.y > .8) { n.y = .6; n.x += .5; } n.x = (n.x < 0 ? -1 : 1) * Math.hypot(n.x, n.z); n.z = 0; n.normalize(); const q = this.vol(c.at), at = q.p.clone(), dn = V(n.x, 0, n.z); if (dn.lengthSq() < .01) dn.set(1, 0, 0); dn.normalize();
     const o = G.gore.dismember(this.parts, n, at, V(), { force: 0, calm: .12, bleed: 2.2 }); for (const b of o.bodies) { const up = n.dot(V().subVectors(b.mesh.position, at)) > 0; const v = n.y < .5 ? (up ? 5.2 : -5.2) : up ? 6 : -1.4; b.v.set(dn.x * v, n.y < .5 ? 1.6 : up ? 1.6 : .2, dn.z * v); b.w.set(dn.z, 0, -dn.x).multiplyScalar(n.y < .5 ? v * .16 : up ? 1.1 : -.3); } this.cutDir = dn.clone();
     const s = V().crossVectors(n, UP).normalize(); for (let i = 0; i < 60; i++) { const u = rr(-1, 1) * q.r; G.blood.drop(at.x + s.x * u, at.y + rr(-.1, .1), at.z + s.z * u, n.x * rr(-2, 2) + s.x * u * 4, rr(-1, 4), n.z * rr(-2, 2) + s.z * u * 4, rr(.02, .06)); }
     G.snd('slice_final', { pos: at }); G.snd('limb_off', { pos: at }); this.remove(); G.onKill(this, c);

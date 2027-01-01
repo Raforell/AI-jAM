@@ -24,6 +24,7 @@
   "type": "module",
   "dependencies": {
     "@fontsource/barlow-condensed": "^6.0.3",
+    "@fontsource/grenze-gotisch": "^6.0.3",
     "@fontsource/pirata-one": "^6.0.0",
     "esbuild": "^0.28.2",
     "three": "^0.188.0"

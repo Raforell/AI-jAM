@@ -3,13 +3,13 @@ Only the author can do these: sign in with Discord (account created before Dec 1
 
 **Title:** DYE KNIGHT
 **Genre:** Action / hack and slash
-**Estimated playtime:** 20 minutes (campaign), plus endless mode
+**Estimated playtime:** 20 minutes (campaign), plus endless mode [author: confirm with a timed run]
 **Tags:** hack and slash, gore, medieval, fast-paced, 3D, roguelite, singleplayer
 
 ## Description
 The world went pale. Fix that.
 You are a knight with a two-handed sword taller than you are. Cut monsters, corpses and marble columns at any angle: the blade splits them exactly where it passes. Blood paints the white floor and stays there. Slide through it to heal and soak your white cape. Spend the cape on a Crimson Wave, or fill it and go FULL RED.
-12 arenas, 3 bosses, 18 upgrades, 3 difficulties, a real ending, and endless mode after it.
+3 castles, 12 places that look nothing alike, 9 kinds of enemies, 3 kings to cut in half, 16 upgrades you can see on the sword, 3 difficulties, a real ending, and endless mode after it. Between castles he travels by slingshot. On fire.
 
 ## Instructions and controls
 Runs in the browser. Unzip and open index.html, or play on the page. No install, no login. Keyboard and mouse or gamepad. Chrome or Edge on a Windows PC with any dedicated or recent integrated GPU; lower "Resolution" in Options if needed.
@@ -18,7 +18,7 @@ Start: pick a difficulty. End: defeat WHITE DEATH, the 12th arena.
 
 ## Files
 - itch.io upload: `node tools/build.mjs --zip` -> dist/dye-knight.zip (one ZIP, about 10 MB; limit 512 MB). Kind of project: HTML. Nothing else uploaded.
-- Cover: media/cover_1920x1080.png / itch cover: media/itch_630x500.png / YouTube thumbnail: media/thumb_1280x720.jpg
+- Cover: media/cover_1920x1080.png (rendered inside the game; alternative painted with AI: media/cover_painted_1920x1080.png) / itch cover: media/itch_630x500.png / YouTube thumbnail: media/thumb_1280x720.jpg
 - Trailer: media/trailer.mp4 -> upload to YouTube. No links in its description.
 - AI disclosure: docs/AI_DISCLOSURE.md. Credits: docs/CREDITS.md. Proof of dates: git history, docs/DEVLOG.md.
 

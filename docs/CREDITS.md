@@ -54,7 +54,7 @@ Synthesised from scratch, no recordings: charge_loop, chorister_charge, sword_sp
 act1, act2, act3: generated for this game on 2027-01-01 with Google Lyria 3 Pro (through vidIQ), prompts by the team. Original, royalty-free output.
 
 ## Key art
-Cover and key art: generated on 2027-01-01 with Google Nano Banana 3 (through Runway), prompts and title layout by the team.
+Concept art and alternative cover: generated on 2027-01-01 with Google Nano Banana 3 (through Runway), prompts by the team. The main cover is a render of the game itself (tools/coverart.mjs).
 
 ## Engine and fonts
-three.js (MIT). Pirata One and Barlow Condensed (SIL Open Font License 1.1).
+three.js (MIT). Grenze Gotisch and Barlow Condensed (SIL Open Font License 1.1).
