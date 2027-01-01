@@ -71,7 +71,7 @@ export class Gore {
           for (let k = 0; k < 2; k++) { const s = b.bleed * rr(1.5, 5.5); this.blood.drop(tv.x, tv.y, tv.z, nn.x * s + b.v.x * .5 + rr(-.8, .8), nn.y * s + b.v.y * .5 + rr(0, 2), nn.z * s + b.v.z * .5 + rr(-.8, .8), rr(.03, .1), rnd() < .5 ? 1 : 0); } }
       }
       if (b.rest > .5) { if (b.t > 45) { m.position.y -= dt * .4; if (b.t > 48) { this.kill(b); this.list.splice(i, 1); } } continue; }
-      b.v.y -= 22 * dt; m.position.addScaledVector(b.v, dt);
+      b.v.y -= 22 * dt; m.position.addScaledVector(b.v, dt); if (m.position.y < -40) { this.kill(b); this.list.splice(i, 1); continue; }
       const a = b.w.length(); if (a > 1e-4) { if (a > 22) b.w.multiplyScalar(22 / a); q.setFromAxisAngle(tv.copy(b.w).normalize(), Math.min(a, 22) * dt); m.quaternion.premultiply(q); }
       const h = world.wallHit(m.position.x, m.position.y, m.position.z, b.size * .4);
       if (h) { m.position.x = h.x + h.nx * b.size * .4; m.position.z = h.z + h.nz * b.size * .4; const vn = b.v.x * h.nx + b.v.z * h.nz; if (vn < 0) { b.v.x -= 1.4 * vn * h.nx; b.v.z -= 1.4 * vn * h.nz; if (!b.stone && vn < -4) { this.blood.wallSplat(h.x, m.position.y, h.z, h.nx, h.nz, b.size * rr(1.6, 2.6)); this.hooks.gib?.(m.position, b); } } }

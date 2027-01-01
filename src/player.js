@@ -163,7 +163,7 @@ export class Player {
 
   // ---------- pose
   animate(dt, wish, mag) {
-    const k = this.k, p = k.p, S = this.sw, hv = Math.hypot(this.vel.x, this.vel.z), G = this.G; const atk = S || this.charge >= 0;
+    const k = this.k, p = k.p, S = this.sw, hv = Math.hypot(this.vel.x, this.vel.z), G = this.G; const atk = S || this.charge >= 0 || this.brace;
     if (!atk && this.yankT <= 0 && !this.dead) { if (this.slide || this.dashT > 0) this.face = dampAngle(this.face, yawOf(this.vel.x, this.vel.z), 20, dt); else if (mag) this.face = dampAngle(this.face, yawOf(wish.x, wish.z), 13, dt); }
     this.yaw = dampAngle(this.yaw, this.face, atk ? 38 : 20, dt); k.root.position.copy(this.pos); k.root.rotation.y = this.yaw;
     const inv = V(this.vel.x, 0, this.vel.z).applyAxisAngle(UP, -this.yaw); // local velocity
@@ -181,6 +181,7 @@ export class Player {
       T = { ...T, y: .87 + Math.abs(Math.sin(this.ph)) * .05, lean: .3 * clamp(-lz, -.4, 1) * hv / 9, side: -lx * .16, twist: Math.sin(this.ph) * .13 }; rate = 22;
       if (Math.floor(ol / Math.PI) !== Math.floor(this.ph / Math.PI)) { G.snd(this.onWet > .2 ? 'footstep_wet' : 'footstep', { gain: .35 }); if (this.onWet > .2) { G.blood.burst(this.pos, UP, 4, 3, 1, .04); this.trackT = 8; } else if (this.trackT > 0) { this.trackT--; const r = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); G.blood.stamp(this.pos.x + r.x * .14 * (this.trackT % 2 ? 1 : -1), this.pos.z + r.z * .14 * (this.trackT % 2 ? 1 : -1), .5, { wet: .1, stain: .5, cell: -1, stretch: 1.6, rot: -this.yaw + 1.57 }); } }
     } else { const b = Math.sin(G.time * 2); T.y += b * .008; T.lean = .05; T.twist = -.12; }
+    if (this.brace) { T = { y: .93, lean: this.brace > 1 ? .5 : .02, side: 0, twist: 0, headYaw: 0, headPitch: this.brace > 1 ? -.35 : 0 }; F = this.brace > 1 ? [V(-.12, .0, .42), V(.13, .1, .3)] : [V(-.2, 0, .06), V(.2, 0, -.06)]; FP = this.brace > 1 ? [.9, .7] : [0, 0]; rate = 9; }
     if (this.aura) { T = { y: .93, lean: -.06, side: 0, twist: .1, headYaw: 0, headPitch: -.12 }; F = [V(-.24, 0, .12), V(.26, 0, -.16)]; FP = [0, 0]; }
     if (this.landT > 0) T.y -= this.landT * 1.4;
     // sword targets in local space
@@ -192,6 +193,7 @@ export class Player {
     } else if (this.charge >= 0) { const c = this.charge, sh = Math.sin(G.time * 70) * .012 * c; gr.set(.34 + sh, 1.0 + sh, .12); dr.set(.55, .1, .85).normalize(); ed.set(0, 1, 0); T.twist = -.95; T.lean = .22; T.y = .74; if (!run) F = [V(-.26, 0, -.42), V(.24, 0, .38)]; sr = 18; }
     else if (this.slam) { gr.set(0, .95, -.42); dr.set(0, -1, -.12).normalize(); sr = 40; } else if (this.slide) { gr.set(.34, .78, .02); dr.set(.62, .12, .78).normalize(); ed.set(0, 1, 0); } else if (this.yankT > 0) { }
     else if (run && hv > 4) { const bob = Math.sin(this.ph * 2) * .02; gr.set(.34, .88 + bob, .1); dr.set(.34, -.17 + bob, .92).normalize(); ed.set(0, 1, 0); } else if (!this.ground) { gr.set(.3, 1.05, .0); dr.set(.55, .35, .75).normalize(); }
+    if (this.brace) { gr.set(.42, this.brace > 1 ? 1.12 : 1.05, .02); dr.set(.28, this.brace > 1 ? -.05 : -.43, this.brace > 1 ? .95 : .86).normalize(); ed.set(0, 1, 0); sr = 9; }
     if (this.aura) { gr.set(.37, 1.1, -.2); dr.set(.7, -.5, -.36).normalize(); ed.set(0, .5, 1); sr = 60; }
     for (const q in T) p[q] = damp(p[q], T[q], rate, dt); for (let i = 0; i < 2; i++) { k.feet[i].lerp(F[i], 1 - Math.exp(-(run ? 40 : rate) * dt)); k.footPitch[i] = damp(k.footPitch[i], FP[i], rate, dt); }
     k.grip.lerp(gr, 1 - Math.exp(-sr * dt)); k.dir.lerp(dr, 1 - Math.exp(-sr * dt)).normalize(); if (!Number.isFinite(k.dir.x)) k.dir.copy(dr); k.edge.lerp(ed, 1 - Math.exp(-sr * dt));
@@ -199,7 +201,7 @@ export class Player {
     const big = damp(k.sword.scale.x, this.isRed ? 1.5 : 1, 8, dt); k.sword.scale.setScalar(big);
     if (this.flip > 0) { this.flip -= dt; } k.solve(); k.root.updateMatrixWorld(true);
     k.blood = this.gore * .34; this.gore = Math.max(0, this.gore - dt * .004); this.bladeB = Math.max(.12, (this.bladeB || 0) - dt * .05); k.swordBlood = this.isRed ? 1 : this.bladeB * .6; this.k.smat.userData.u.uGlow.value.setRGB(this.charge >= 1 ? .5 + .2 * Math.sin(G.time * 30) : this.isRed ? .35 : 0, 0, 0);
-    const back = fwd(k.root.rotation.y).multiplyScalar(-1), gust = V(-this.vel.x, -this.vel.y * .6, -this.vel.z).multiplyScalar(1.15); if (this.isRed) gust.y += 7; if (this.aura) gust.set(back.z * 9 + back.x * 5, 6 + Math.sin(G.time * 9) * 2, -back.x * 9 + back.z * 5); this.cape.grow = damp(this.cape.grow, this.isRed ? 1.55 : 1, 5, dt); this.cape.update(this.aura ? .0166 : Math.min(dt, .033), k.torso, this.pos, back, this.ground ? this.pos.y : this.pos.y - 5, gust); this.cape.soak = this.soak / 100; this.cape.glow = this.isRed ? .5 + .2 * Math.sin(G.time * 9) : this.soak >= 100 ? .16 + .1 * Math.sin(G.time * 6) : 0;
+    const back = fwd(k.root.rotation.y).multiplyScalar(-1), gust = V(-this.vel.x, -this.vel.y * .6, -this.vel.z).multiplyScalar(1.15); if (this.isRed) gust.y += 7; if (this.aura) gust.set(back.z * 9 + back.x * 5, 6 + Math.sin(G.time * 9) * 2, -back.x * 9 + back.z * 5); this.cape.grow = damp(this.cape.grow, this.isRed ? 1.55 : 1, 5, dt); this.cape.update(this.aura || this.brace ? .0166 : Math.min(dt, .033), k.torso, this.pos, back, this.ground ? this.pos.y : this.pos.y - 5, gust); this.cape.soak = this.soak / 100; this.cape.glow = this.isRed ? .5 + .2 * Math.sin(G.time * 9) : this.soak >= 100 ? .16 + .1 * Math.sin(G.time * 6) : 0;
     if (this.soak > 15 && rnd() < dt * this.soak * .35) { const h = this.cape.hem(); G.blood.drop(h.x, h.y, h.z, rr(-.5, .5), 0, rr(-.5, .5), rr(.02, .045), 1); }
   }
 }

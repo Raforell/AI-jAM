@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const inkU = {
   uHero: { value: new THREE.Vector4(0, 0, 0, 0) }, // xyz: the knight's chest. whatever stands between it and the camera is cut open
   uBloodMap: { value: null }, uArena: { value: 64 }, uTime: { value: 0 }, uSun: { value: new THREE.Vector3(.4, .8, .3).normalize() },
-  uInk: { value: new THREE.Color(0x07070a) }, uRed: { value: new THREE.Color(0xc80010) }, uHatch: { value: 1 },
+  uInk: { value: new THREE.Color(0x07070a) }, uRed: { value: new THREE.Color(0xc80010) }, uHatch: { value: 1 }, uJoint: { value: 1 },
 };
 export const NOISE = /* glsl */`
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -38,7 +38,7 @@ export function inkMaterial(kind = 'body', o = {}) {
       #ifdef KIND_CAPE
       varying vec2 vC;
       #endif
-      uniform sampler2D uBloodMap; uniform float uArena,uTime,uBlood,uFlash,uDissolve,uSoak,uHatch,uSolid,uHs; uniform vec3 uSun,uInk,uRed,uGlow;
+      uniform sampler2D uBloodMap; uniform float uArena,uTime,uBlood,uFlash,uDissolve,uSoak,uHatch,uSolid,uHs,uJoint; uniform vec3 uSun,uInk,uRed,uGlow;
       ${NOISE}
       ${CUTAWAY}
       float ln(vec2 p, vec2 d, float f, float w){ float x=dot(p,d)*f+vn(p*2.3)*.55; float s=abs(fract(x)*2.-1.); float a=fwidth(x)*2.; 
@@ -83,7 +83,7 @@ export function inkMaterial(kind = 'body', o = {}) {
       }
       // hatch
       #ifdef KIND_STATIC
-      if(N.y>.9){ vec2 q=vWP.xz/2.4; vec2 wb=vec2(vn(vWP.zx*1.7),vn(vWP.xz*1.7+9.))*.035; q+=wb; vec2 id=floor(q); float off=mod(id.y,2.)*.5; q.x+=off; id=floor(q); vec2 f=abs(fract(q)-.5); vec2 fw=fwidth(vWP.xz/2.4);
+      if(N.y>.9&&uJoint>.5){ vec2 q=vWP.xz/2.4; vec2 wb=vec2(vn(vWP.zx*1.7),vn(vWP.xz*1.7+9.))*.035; q+=wb; vec2 id=floor(q); float off=mod(id.y,2.)*.5; q.x+=off; id=floor(q); vec2 f=abs(fract(q)-.5); vec2 fw=fwidth(vWP.xz/2.4);
         vec2 j=smoothstep(vec2(.489)-fw*1.2,vec2(.494),f)*clamp(1.-fw*9.,0.,1.); float jl=max(j.x,j.y); base*=.93+.1*h21(id*3.1+7.); float cr=vn(vWP.xz*.9+id*5.); cr=smoothstep(.012,.0,abs(cr-.5))*step(.72,h21(id+3.)); base=mix(base,uInk,max(jl*.8,cr*.55*(1.-clamp(fw.x*20.,0.,1.)))*(1.-red*.6)); }
       #endif
       vec3 an=abs(N); vec2 hp;
@@ -105,7 +105,7 @@ export function inkMaterial(kind = 'body', o = {}) {
       // wet highlights, drawn as hard ink-style speculars
       vec3 H=normalize(uSun+Vd); float sp=pow(max(dot(BN,H),0.),320.); float fr=pow(1.-max(dot(BN,Vd),0.),4.);
       col+=wet*(smoothstep(.3,.55,sp)*vec3(1.,.86,.84)*.9+fr*vec3(.55,.28,.28)*.45)*smoothstep(.05,.4,L);
-      if(uSolid>.5){ float rim=pow(1.-max(dot(N,Vd),0.),2.5); col=mix(col,vec3(.93,.95,1.),smoothstep(.35,.6,rim)*.75); }
+      if(uSolid>.5){ float rim=pow(1.-max(dot(N,Vd),0.),2.5); col=mix(col,vec3(.93,.95,1.),smoothstep(.45,.75,rim)*.5); }
       col=mix(col,vec3(1.),uFlash); col+=uGlow;
       outgoingLight=col;
       #include <opaque_fragment>`);
@@ -144,7 +144,7 @@ export class Post {
         float lum=dot(col,vec3(.3,.59,.11));
         col=mix(col,vec3(.5,0.,.01)*(.35+lum),vg*clamp(hurt+red*.55,0.,1.));
         vec3 dr=mix(vec3(lum),col,step(.12,col.r-max(col.g,col.b))); col=mix(col,dr*mix(1.,.86,slow),slow*.8);
-        col+=(h(uv*911.+time)-.5)*.035; col=mix(col,vec3(1.),flash*.55); col=mix(col,vec3(.015,.012,.016),fade);
+        col+=(h(uv*911.+time)-.5)*.04*(.06+lum); col=mix(col,vec3(1.),flash*.55); col=mix(col,vec3(.015,.012,.016),fade);
         gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.); }`,
       { t: { value: null }, b: { value: null }, z: { value: null }, px: { value: new THREE.Vector2() }, near: { value: .1 }, far: { value: 300 }, time: { value: 0 }, hurt: { value: 0 }, red: { value: 0 }, speed: { value: 0 }, flash: { value: 0 }, slow: { value: 0 }, fade: { value: 0 }, line: { value: 1 }, fogC: { value: new THREE.Color() } });
   }

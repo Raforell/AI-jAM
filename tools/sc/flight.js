@@ -1,0 +1,1 @@
+await page.evaluate(a => { G.god = true; G.start('warrior', { seed: 3, stage: 3 }); G.stage = 3; G.next(a); }, +(process.env.NEXT || 4)); let t = 0; for (const x of [1, 2, 3.2, 3.62, 3.95, 4.6, 5.4, 6.3, 7.2, 7.75, 8.35, 8.8]) { await run(x - t); t = x; await snap(); }
