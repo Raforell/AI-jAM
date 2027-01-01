@@ -1,0 +1,75 @@
+{
+ "takes_dir": "/tmp/claude-0/s/320383684667/scratchpad/tk",
+ "music": "assets/music/act1.mp3",
+ "music_from": 12.557,
+ "music_gain": 0.62,
+ "crf": 20,
+ "segs": [
+  {
+   "take": "gorge",
+   "a": 0.72,
+   "b": 4.6,
+   "cap": "!<b>DYE</b> KNIGHT",
+   "cap_at": 1.9,
+   "cap_len": 2.1,
+   "staged": 1
+  },
+  {
+   "take": "open",
+   "a": 0.15,
+   "b": 5.8,
+   "cap": "CUT <b>ANYTHING</b>",
+   "cap_at": 1.6,
+   "cap_len": 3.6
+  },
+  {
+   "take": "nave",
+   "a": 1.4,
+   "b": 7.05,
+   "cap": "PAINT THE FLOOR",
+   "cap_at": 0.3,
+   "cap_len": 3.4
+  },
+  {
+   "take": "leech",
+   "a": 0.3,
+   "b": 7.36,
+   "cap": "BLOOD IS <b>FUEL</b>",
+   "cap_at": 0.3,
+   "cap_len": 3.4
+  },
+  {
+   "take": "grind",
+   "a": 2.9,
+   "b": 7.14,
+   "staged": 0
+  },
+  {
+   "take": "heaven",
+   "a": 0,
+   "b": 7.9,
+   "cap": "SPEND IT ALL",
+   "cap_at": 1.6,
+   "cap_len": 3
+  },
+  {
+   "take": "throat",
+   "a": 0,
+   "b": 5.65,
+   "cap": "CUT IT <b>SHORTER</b>",
+   "cap_at": 0.3,
+   "cap_len": 2.6,
+   "staged": 1
+  },
+  {
+   "take": "white",
+   "a": 0.2,
+   "b": 5.85,
+   "staged": 1
+  }
+ ],
+ "end": {
+  "img": "media/cover_1920x1080.png",
+  "secs": 2.8
+ }
+}
