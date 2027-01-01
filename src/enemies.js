@@ -5,6 +5,7 @@ import { Geo } from './geo.js';
 import { inkMaterial } from './ink.js';
 import { limb, aim } from './rig.js';
 
+const PALE = [0xf3f0ea, 0xd9d4ca], DARK = [0x44454d, 0x2b2c32], ASH = [0x9a989a, 0x77767a]; // husks are bone. anything that needs a plan is not
 const W = 0xf3f0ea, W2 = 0xd9d4ca, BK = 0x0b0b0e, BN = 0xe9dfca, IR = 0x3c3e46, IR2 = 0x777b86;
 const cache = {}; const geo = (k, f) => cache[k] ||= (() => { const g = new Geo(); f(g); return g.build(); })();
 const t1 = V(), t2 = V();
@@ -26,7 +27,11 @@ export class Enemy {
   // hit by the blade. cut: {n, at, push, dmg, src}
   hurt(c) {
     if (this.dead) return; const G = this.G; this.hp -= c.dmg * 10; this.flash = 1; this.bl = Math.min(.9, this.bl + .22); this.joints();
-    if (this.hp <= 0) return this.die(c);
+    if (this.hp <= 0) {
+      if (!(this.rage > G.time) || this.boss || c.dmg > 50) return this.die(c);
+      // the banner still stands: he is cut through, and does not know it yet
+      if (!this.owed) { G.style.add(20, 'DOES NOT KNOW YET'); this.owedT = rr(.05, .5); } this.hp = .01; this.owed = { n: c.n.clone(), push: c.push.clone(), ang: c.ang, dmg: 3, src: c.src }; this.bl = .9; this.vel.addScaledVector(c.push, 6); G.blood.burst(c.at, c.push, 26, 10, .7, .08); G.blood.puff(c.at, 2.4, c.ang, .12, 2.4); this.voice('hurt'); return;
+    }
     if (this.rage > G.time && c.dmg < 4) { this.vel.x += c.push.x * 2; this.vel.z += c.push.z * 2; G.blood.burst(c.at, c.push, 14, 9, .7, .06); this.voice('hurt'); return; } // enraged by a banner: does not flinch
     const kb = clamp(c.dmg * 3.4 / this.mass, .5, 13); this.vel.x += c.push.x * kb; this.vel.z += c.push.z * kb; if (c.launch && this.mass < 3) { this.vel.y = c.launch; this.ground = false; }
     if (this.mass < 2.5 || c.dmg > 2) this.stagger(.35 / this.mass + .1);
@@ -59,18 +64,22 @@ export class Enemy {
   hop(P) { const dy = P.pos.y - this.pos.y; if (!this.ground || this.fly || this.boss || dy < .9 || this.hopCd > this.G.time) return; const d = this.to(P.pos), L = d.length() || 1; if (L > 11) return; const h = this.G.world.ground(this.pos.x + d.x / L * 2.2, this.pos.z + d.z / L * 2.2, P.pos.y + .6) - this.pos.y; if (h < .6) return; this.hopCd = this.G.time + 1.1; this.vel.y = Math.sqrt(52 * (h + .9)); this.ground = false; this.airX = d.x / L * 6.5; this.airZ = d.z / L * 6.5; }
   update(dt) {
     const G = this.G, P = G.player; if (this.rage > G.time) dt *= 1.3; this.t += dt; this.cd -= dt; this.hitCd -= dt; this.flash = Math.max(0, this.flash - dt * 9); const u = this.mat.userData.u; u.uFlash.value = this.flash > .5 ? (this.boss ? .3 : 1) : 0; u.uBlood.value = this.bl; if (this.rageGlow) { const r = this.rage > G.time; u.uGlow.value.setRGB(r ? .22 + .12 * Math.sin(G.time * 14 + this.ph) : 0, 0, 0); this.rageGlow = r; }
+    if (this.owed && this.rage <= G.time && (this.owedT -= dt) <= 0) { const c = this.owed; c.at = this.center; G.snd('slice_final', { pos: this.pos, gain: .7 }); return this.die(c); }
     if (this.st === 'spawn') { const k = clamp(this.t / (this.spawnT || .55), 0, 1); u.uDissolve.value = 1 - k; if (k >= 1) { u.uDissolve.value = 0; this.st = 'idle'; this.t = 0; } }
     else if (this.stag > 0) { this.stag -= dt; if (this.ground) this.move(dt, 0, 0, 0, 5); } else this.ai(dt, P, G);
     if (!this.fly) { this.vel.y -= 26 * dt; } this.pos.addScaledVector(this.vel, dt); G.world.collide(this.pos, this.r, this.h); const gy = G.world.ground(this.pos.x, this.pos.z, this.pos.y + .5); if (!this.fly) { if (this.pos.y <= gy) { if (!this.ground && this.vel.y < -9) G.snd('gib_land', { pos: this.pos, gain: .5 }); this.pos.y = gy; this.vel.y = 0; this.ground = true; } else this.ground = this.pos.y - gy < .05; }
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; this.pose(dt);
   }
   // crowd spacing and a walk target around the player
-  seek(dt, P, sp, ring = 0) { const d = this.to(P.pos), L = d.length() || 1; let x = d.x / L, z = d.z / L; if (ring && L < ring) { const s = this.strafe; const a = x, k = (ring - L) / ring; x = -z * s * .8 - a * k; z = a * s * .8 - d.z / L * k; } for (const e of this.G.enemies) if (e !== this) { const ex = this.pos.x - e.pos.x, ez = this.pos.z - e.pos.z, q = ex * ex + ez * ez, m = this.r + e.r + .5; if (q < m * m) { const l = Math.sqrt(q) || .1; x += ex / l * (m - l) * 1.6; z += ez / l * (m - l) * 1.6; } } for (const c of this.G.world.cols) { const ex = this.pos.x - c.x, ez = this.pos.z - c.z, l = Math.hypot(ex, ez), m = c.r + this.r + .9; if (l < m && c.h > 1) { x += (ex / l + -ez / l * this.strafe) * (m - l) * 1.4; z += (ez / l + ex / l * this.strafe) * (m - l) * 1.4; } } const n = Math.hypot(x, z); if (n > 1) { x /= n; z /= n; } this.hop(P); if (!this.ground && this.airX !== undefined) { this.vel.x = this.airX; this.vel.z = this.airZ; } else { this.airX = undefined; this.move(dt, x, z, sp); } this.face(d.x, d.z, 7, dt); return L; }
+  seek(dt, P, sp, ring = 0) { const d = this.to(P.pos), L = d.length() || 1; let x = d.x / L, z = d.z / L; if (ring && L < ring) { const s = this.strafe; const a = x, k = (ring - L) / ring; x = -z * s * .8 - a * k; z = a * s * .8 - d.z / L * k; } for (const e of this.G.enemies) if (e !== this) { const ex = this.pos.x - e.pos.x, ez = this.pos.z - e.pos.z, q = ex * ex + ez * ez, m = this.r + e.r + .5; if (q < m * m) { const l = Math.sqrt(q) || .1; x += ex / l * (m - l) * 1.6; z += ez / l * (m - l) * 1.6; } } for (const c of this.G.world.cols) { const ex = this.pos.x - c.x, ez = this.pos.z - c.z, l = Math.hypot(ex, ez), m = c.r + this.r + .9; if (l < m && c.h > 1) { x += (ex / l + -ez / l * this.strafe) * (m - l) * 1.4; z += (ez / l + ex / l * this.strafe) * (m - l) * 1.4; } } const n = Math.hypot(x, z); if (n > 1) { x /= n; z /= n; } this.hop(P); if (!this.ground && this.airX !== undefined) { this.vel.x = this.airX; this.vel.z = this.airZ; } else { this.airX = undefined; this.move(dt, x, z, sp); } this.face(d.x, d.z, this.tk || 7, dt); return L; }
+  front(c, k = -.15) { const f = fwd(this.yaw); return f.x * c.push.x + f.z * c.push.z < k; }
+  // enough to go through iron: a charged cleave, a flying kick, a wave, a dash or slide that cuts, a blast
+  strong(c) { return c.dmg >= 2.3 && c.src !== 'throw' || ['yank', 'wave', 'orb', 'body'].includes(c.src) || c.src === 'shock' && c.dmg >= 1; }
   pose() { }
 }
 
 // ---- humanoid base: gaunt, faceless, too-long arms
-function humanGeo(k, b) {
+function humanGeo(k, b, [W, W2] = PALE) {
   return {
     hips: geo(k + 'h', g => { g.box(.34 * b, .2, .22 * b, W2, { tx: .9 }); g.box(.2 * b, .14, .2 * b, W, { p: [0, -.12, 0], tx: 1.3 }); }),
     torso: geo(k + 't', g => { g.box(.28 * b, .26, .19 * b, W, { p: [0, .13, 0], tx: 1.1 }); g.box(.48 * b, .36, .28 * b, W, { p: [0, .42, 0], tx: 1.12, tz: .85 }); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) g.box(.19 * b, .028, .05, W2, { p: [s * .115 * b, .31 + i * .09, -.135 * b], r: [0, 0, s * .22] }); g.box(.05, .42, .07, W2, { p: [0, .33, .13 * b] }); g.cyl(.065, .09, .16, 6, W2, { p: [0, .66, -.03], r: [.25, 0, 0] }); }),
@@ -83,7 +92,7 @@ function humanGeo(k, b) {
 }
 export class Human extends Enemy {
   build() {
-    const g = humanGeo(this.gk || 'a', this.bulk || 1); this.hips = this.part(g.hips); this.torso = this.part(g.torso, this.hips); this.head = this.part(g.head, this.torso);
+    const g = humanGeo(this.gk || 'a', this.bulk || 1, this.pal); this.hips = this.part(g.hips); this.torso = this.part(g.torso, this.hips); this.head = this.part(g.head, this.torso);
     this.ua = [0, 1].map(() => this.part(g.ua, this.torso, null, { sev: true })); this.la = [0, 1].map(i => this.part(g.la, this.ua[i])); this.ul = [0, 1].map(() => this.part(g.ul, this.hips)); this.ll = [0, 1].map(i => this.part(g.ll, this.ul[i]));
     this.q = { y: .93, lean: .25, twist: 0, head: 0, sway: 0 }; this.hand = [V(-.35, .7, -.2), V(.35, .7, -.2)]; this.foot = [V(-.13, 0, 0), V(.13, 0, 0)]; this.dress?.();
   }
@@ -109,24 +118,34 @@ export class Husk extends Human {
 export class Wineskin extends Human {
   constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Wineskin', hp: 14, speed: 2.5, dmg: 24, r: .95, h: 2.3, mass: 2.2, blood: 2.6, score: 110, scale: 1.22, vox: 'wineskin', gk: 'w', bulk: 1.15, ...o }); this.fuse = -1; }
   dress() { const g = geo('belly', g => { g.ball(.62, 2, W, { s: [1, 1.05, 1.02], p: [0, .2, -.16] }); for (let i = 0; i < 7; i++) { const a = i * .9; g.ball(.09, 0, W2, { p: [Math.cos(a) * .5, .2 + Math.sin(a * 1.7) * .4, -.16 - Math.abs(Math.sin(a)) * .5] }); } }); this.belly = this.part(g, this.torso); }
-  ai(dt, P, G) { const L = this.seek(dt, P, this.speed * (this.fuse > 0 ? 1.9 : 1)); if (this.fuse < 0 && L < 3) { this.fuse = 1.05; G.snd('wineskin_gurgle', { pos: this.pos }); this.warn(2.6, 1.4, true); } if (this.fuse > 0) { this.fuse -= dt; if (this.fuse <= 0) this.hurt({ n: V(rr(-1, 1), rr(-.4, .4), rr(-1, 1)).normalize(), at: this.center, push: V(0, .3, 0), dmg: 99, ang: 0, self: true }); } }
+  ai(dt, P, G) { const L = this.lit ? 99 : this.seek(dt, P, this.speed * (this.fuse > 0 ? 1.9 : 1)); if (this.lit) { this.move(dt, 0, 0, 0, this.ground ? 3 : .3); if (G.time - this.litT > .09 && G.enemies.some(e => e !== this && !e.dead && e.st !== 'spawn' && e.pos.distanceTo(this.pos) < e.r + 1.3)) this.fuse = Math.min(this.fuse, .03); } if (this.fuse < 0 && L < 3) { this.fuse = 1.05; G.snd('wineskin_gurgle', { pos: this.pos }); this.warn(2.6, 1.4, true); } if (this.fuse > 0) { this.fuse -= dt; if (this.fuse <= 0) this.hurt({ n: V(rr(-1, 1), rr(-.4, .4), rr(-1, 1)).normalize(), at: this.center, push: V(0, .3, 0), dmg: 99, ang: 0, self: true }); } }
+  // up close he does not pop, he swells: bat him into the others, then be somewhere else. From a distance he just bursts
+  hurt(c) { const G = this.G; if (this.dead) return; if (c.self || c.dmg > 50 || ['throw', 'wave', 'orb', 'shock'].includes(c.src) || this.hp - c.dmg * 10 > 0) return super.hurt(c); this.flash = 1; this.hp = 1; if (!this.lit) { this.lit = 1; this.fuse = .62; this.warn(2.4, 2.4, true); G.snd('wineskin_gurgle', { pos: this.pos, rate: 1.6 }); } this.stag = 0; this.vel.x = c.push.x * 17; this.vel.z = c.push.z * 17; this.vel.y = 4.5; this.ground = false; this.litT = G.time; G.blood.burst(c.at, c.push, 18, 9, .6, .07); }
   act(T) { T.lean = -.12; }
   posed() { const b = this.m(this.belly), to = this.m(this.torso), s = 1 + Math.sin(this.G.time * 5 + this.ph) * .03 + (this.fuse > 0 ? (1.05 - this.fuse) * .5 + Math.sin(this.G.time * 50) * .04 : 0); b.position.copy(to.position); b.position.y += .05; b.rotation.copy(to.rotation); b.scale.setScalar(s); if (this.fuse > 0) this.mat.userData.u.uGlow.value.setRGB(.5 * (Math.sin(this.G.time * 40) > 0), 0, 0); }
   voice(k) { if (k === 'die') this.G.snd('wineskin_burst', { pos: this.pos }); else this.G.snd('wineskin_gurgle', { pos: this.pos }); }
-  onDie(c) { const G = this.G, p = this.center; for (let i = 0; i < 130; i++) { const a = rnd() * 6.283, s = rr(3, 13); G.blood.drop(p.x, p.y, p.z, Math.cos(a) * s, rr(1, 12), Math.sin(a) * s, rr(.04, .11)); } for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; G.blood.stamp(p.x + Math.cos(a) * rr(1, 2.4), p.z + Math.sin(a) * rr(1, 2.4), rr(3.5, 6), { wet: 1, stain: 1 }); } G.blood.puff(p, 6.5, undefined, .25); G.cam.kick(.5); G.shock(this.pos, 4.6, 2.2, 10, false, this); if (c.self) { const d = G.player.pos.distanceTo(this.pos); if (d < 4) G.player.takeHit(this.dmg, p, null, { knock: 15, name: 'a Wineskin', unblockable: true }); } }
+  onDie(c) { const G = this.G, p = this.center; for (let i = 0; i < 130; i++) { const a = rnd() * 6.283, s = rr(3, 13); G.blood.drop(p.x, p.y, p.z, Math.cos(a) * s, rr(1, 12), Math.sin(a) * s, rr(.04, .11)); } for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; G.blood.stamp(p.x + Math.cos(a) * rr(1, 2.4), p.z + Math.sin(a) * rr(1, 2.4), rr(3.5, 6), { wet: 1, stain: 1 }); } G.blood.puff(p, 6.5, undefined, .25); G.cam.kick(.5); G.shock(this.pos, 4.8, this.lit ? 4 : 2.6, 10, false, this, this.lit ? 'BOWLED' : null); if (c.self) { const d = G.player.pos.distanceTo(this.pos); if (d < (this.lit ? 3.3 : 4)) G.player.takeHit(this.dmg, p, null, { knock: 15, name: 'a Wineskin', unblockable: true }); } }
 }
 export class Doorman extends Human {
-  constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Doorman', hp: 42, speed: 2.9, dmg: 20, r: .75, h: 2.6, mass: 3.4, blood: 1.7, score: 170, scale: 1.38, vox: 'husk', gk: 'd', bulk: 1.5, ...o }); this.pitch = .55; this.door = 3; }
+  constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Doorman', hp: 42, speed: 2.9, dmg: 20, r: .75, h: 2.6, mass: 3.4, blood: 1.7, score: 170, scale: 1.38, vox: 'husk', gk: 'd', bulk: 1.5, pal: DARK, ...o }); this.pitch = .55; this.door = 2.6; this.tk = 2; }
   dress() { this.smat = inkMaterial('body'); const g = geo('door', g => { g.box(1.15, 1.75, .13, IR); g.box(1.25, .12, .2, IR2, { p: [0, .84, 0] }); g.box(1.25, .12, .2, IR2, { p: [0, -.84, 0] }); for (const s of [-1, 1]) g.box(.12, 1.75, .2, IR2, { p: [s * .56, 0, 0] }); for (let y = -2; y <= 2; y++) for (const s of [-1, 1]) g.cone(.06, .16, 4, IR2, { p: [s * .25, y * .3, -.13], r: [-1.57, 0, 0] }); g.ring(.15, .03, 8, IR2, { p: [0, 0, -.12] }); }); this.sh = this.part(g, this.la0, null, { iron: true, mat: this.smat }); }
-  blocks(c) { if (this.parts[this.sh].gone || this.stag > 0) return false; const f = fwd(this.yaw); return f.x * c.push.x + f.z * c.push.z < -.15; }
-  hurt(c) { const G = this.G; if (this.blocks(c)) { if (c.dmg < 2.3 && c.src !== 'yank') { this.door -= c.dmg; G.snd('doorman_block', { pos: this.pos }); G.sparks(c.at, 12); G.freeze(.04); this.vel.addScaledVector(c.push, 3); if (this.door > 0) return; } const p = this.parts[this.sh]; this.joints(); const s = G.gore.sever(p, V(c.push.x * 9, 8, c.push.z * 9), { stone: true }); G.snd('clang_parry', { pos: this.pos, gain: .7 }); G.sparks(c.at, 30); G.style.add(90, 'DOOR KICKED IN'); this.stagger(1.4); if (c.dmg < 2.3) return; } super.hurt(c); }
+  blocks(c) { return !this.parts[this.sh].gone && !(this.stag > 0) && this.front(c) && !(c.air && c.src === 'light' && this.G.player.pos.y > this.pos.y + .9); } // over the top works
+  hurt(c) {
+    const G = this.G; if (this.dead) return; if (!this.blocks(c)) return super.hurt(c); const fell = G.player.s.fell;
+    if (!this.strong(c)) { this.vel.addScaledVector(c.push, 2); G.sparks(c.at, 12); if (c.src === 'throw') { G.snd('sword_stick_stone', { pos: c.at }); return; } if (fell && (this.door -= c.dmg) <= 0) { /* heavy enough to hack it down */ } else { if (fell) { G.snd('doorman_block', { pos: c.at }); G.freeze(.04); } else G.player.bounce(this, c.at); return 'block'; } }
+    this.joints(); G.gore.sever(this.parts[this.sh], V(c.push.x * 9, 8, c.push.z * 9), { stone: true }); G.snd('clang_parry', { pos: this.pos, gain: .7 }); G.sparks(c.at, 30); G.style.add(90, 'DOOR KICKED IN'); this.stagger(1.6); this.tk = 7; super.hurt(c);
+  }
+  onStagger() { const p = this.parts[this.sh]; if (this.G.player.lastSwing === -9 && !p.gone) { this.joints(); this.G.gore.sever(p, V(rr(-3, 3), 9, rr(-3, 3)), { stone: true }); this.tk = 7; } } // CLANG takes the door
   ai(dt, P, G) { if (this.st === 'wind') { this.move(dt, 0, 0, 0); this.face(P.pos.x - this.pos.x, P.pos.z - this.pos.z, 4, dt); if (this.t > .6) { this.st = 'hit'; this.t = 0; this.done = false; const f = fwd(this.yaw); this.vel.x = f.x * 17; this.vel.z = f.z * 17; G.snd('doorman_step', { pos: this.pos }); } } else if (this.st === 'hit') { if (!this.done && this.strike(1.9, .2, this.dmg, { knock: 16 })) this.done = true; this.vel.x *= 1 - dt * 2.5; this.vel.z *= 1 - dt * 2.5; if (this.t > .65) { this.st = 'idle'; this.cd = rr(1.3, 2.4); this.token(false); } } else { const L = this.seek(dt, P, this.speed); this.stepT = (this.stepT || 0) + dt; if (this.stepT > .7) { this.stepT = 0; G.snd('doorman_step', { pos: this.pos, gain: .5 }); } if (this.cd <= 0 && L < 6 && this.token(true)) { this.st = 'wind'; this.t = 0; this.warn(2.7, 1.3); } } }
   act(T, H) { T.lean = .1; if (!this.parts[this.sh].gone) { H[0].set(-.3, 1.05, -.62); H[1].set(.3, 1.05, -.62); } if (this.st === 'wind') { T.lean = -.15; H[0].z = H[1].z = -.35; } if (this.st === 'hit') { T.lean = .5; H[0].z = H[1].z = -.85; } }
   posed() { const s = this.parts[this.sh]; if (s.gone) return; s.mesh.position.set(0, .98, (this.hand[0].z + this.hand[1].z) / 2 - .12); s.mesh.rotation.set(this.st === 'hit' ? -.1 : .06, 0, 0); this.smat.userData.u.uBlood.value = this.bl * .7; }
   remove() { super.remove(); this.smat.dispose(); }
 }
 export class Paladin extends Human {
-  constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Paladin', hp: 70, speed: 6.4, dmg: 22, r: .6, h: 2.5, mass: 2.6, blood: 1.5, score: 260, scale: 1.3, vox: 'husk', gk: 'p', bulk: 1.28, ...o }); this.pitch = .7; }
+  constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Paladin', hp: 70, speed: 6.4, dmg: 22, r: .6, h: 2.5, mass: 2.6, blood: 1.5, score: 260, scale: 1.3, vox: 'husk', gk: 'p', bulk: 1.28, pal: DARK, ...o }); this.pitch = .7; this.open = 0; }
+  // he fences. Light cuts at his guard are turned, and answered: wait for the red glint and CLANG it, or break the guard
+  get guarding() { return this.st === 'idle' && !(this.stag > 0) && !(this.open > 0) && !this.parts[this.sw].gone; }
+  hurt(c) { const G = this.G; if (this.dead) return; if (!this.guarding || !this.front(c, -.05)) return super.hurt(c); if (this.strong(c) || G.player.s.fell) { G.snd('clang_parry', { pos: this.pos, gain: .6 }); G.sparks(c.at, 20); G.style.add(70, 'GUARD BROKEN'); super.hurt(c); if (!this.dead) this.stagger(1.3); return; } if (c.src === 'throw') { G.sparks(c.at, 14); G.snd('deflect', { pos: c.at }); G.player.recall(); return 'block'; } G.player.bounce(this, c.at); if (c.src === 'light') { this.token(true); G.tokens.add(this); this.st = 'wind'; this.t = 0; this.n = 2; this.wd = .5; this.warn(2.6, 1.6); G.snd('paladin_ready', { pos: this.pos, rate: 1.3 }); } return 'block'; }
   dress() {
     const sw = geo('pswd', g => { g.plate([[-.08, 0], [.08, 0], [.07, 1.35], [0, 1.6], [-.07, 1.35]], .03, 0xffffff); g.box(.44, .06, .08, IR2); g.cyl(.025, .025, .34, 6, BK, { p: [0, -.18, 0] }); }); this.sw = this.part(sw, this.la[1], null, { iron: true });
     const cr = geo('crown', g => { for (let i = 0; i < 9; i++) { const a = (i / 8 - .5) * 2.9; g.cone(.028, .42 + .2 * Math.cos(a), 4, 0xffffff, { p: [Math.sin(a) * .27, .22 + Math.cos(a) * .27, .05], r: [0, 0, -a] }); } g.cyl(.18, .16, .2, 8, IR2, { p: [0, .16, 0] }); g.box(.26, .03, .1, BK, { p: [0, .16, -.13] }); }); this.cr = this.part(cr, this.head);
@@ -134,13 +153,13 @@ export class Paladin extends Human {
   }
   ai(dt, P, G) {
     const d = this.to(P.pos), L = d.length();
-    if (this.st === 'wind') { this.move(dt, 0, 0, 0); this.face(d.x, d.z, 10, dt); if (this.t > (this.n ? .26 : .5)) { this.st = 'hit'; this.t = 0; this.done = false; const f = fwd(this.yaw), v = clamp(L * 4, 6, 20); this.vel.x = f.x * v; this.vel.z = f.z * v; G.snd('paladin_swing', { pos: this.pos }); } }
-    else if (this.st === 'hit') { if (!this.done && this.t > .03) { const r = this.strike(2.7, .1, this.dmg); if (r || this.t > .18) this.done = true; if (r === 'parry') return; } this.move(dt, 0, 0, 0, 7); if (this.t > .34) { if (this.n < 2 && L < 6) { this.n++; this.st = 'wind'; this.t = 0; this.warn(2.6); } else { this.n = 0; this.st = 'idle'; this.cd = rr(1.1, 2); this.token(false); } } }
-    else { this.seek(dt, P, this.speed, this.cd > 0 ? 6 : 0); if (this.cd <= 0 && L < 5.5 && this.token(true)) { this.st = 'wind'; this.t = 0; this.n = 0; G.snd('paladin_ready', { pos: this.pos }); this.warn(2.6, 1.3); } }
+    if (this.st === 'wind') { this.move(dt, 0, 0, 0); this.face(d.x, d.z, 10, dt); if (this.t > (this.wd || (this.n ? .26 : .5))) { this.wd = 0; this.st = 'hit'; this.t = 0; this.done = false; const f = fwd(this.yaw), v = clamp(L * 4, 6, 20); this.vel.x = f.x * v; this.vel.z = f.z * v; G.snd('paladin_swing', { pos: this.pos }); } }
+    else if (this.st === 'hit') { if (!this.done && this.t > .03) { const r = this.strike(2.7, .1, this.dmg); if (r || this.t > .18) this.done = true; if (r === 'parry') return; } this.move(dt, 0, 0, 0, 7); if (this.t > .34) { if (this.n < 2 && L < 6) { this.n++; this.st = 'wind'; this.t = 0; this.warn(2.6); } else { this.n = 0; this.st = 'idle'; this.cd = rr(1.5, 2.3); this.open = 1.1; this.token(false); } } }
+    else { this.open -= dt; this.seek(dt, P, this.open > 0 ? 1.5 : this.speed, this.cd > 0 ? 4.5 : 0); if (this.cd <= 0 && L < 5.5 && this.token(true)) { this.st = 'wind'; this.t = 0; this.n = 0; G.snd('paladin_ready', { pos: this.pos }); this.warn(2.6, 1.3); } }
   }
-  onStagger() { this.n = 0; }
-  act(T, H) { const o = this.n % 2; H[1].set(.35, .95, -.4); H[0].set(-.3, .95, -.2); if (this.st === 'wind') { T.twist = o ? .9 : -.9; T.lean = -.05; H[1].set(o ? -.35 : .65, 1.55, .25); } else if (this.st === 'hit') { T.twist = o ? -.9 : .9; T.lean = .45; H[1].set(o ? .6 : -.5, .8, -.6); } this.snap = this.st === 'hit' ? 40 : 16; }
-  posed() { const to = this.m(this.torso), hd = this.m(this.head); for (const [i, r] of [[this.cr, hd], [this.pl, to]]) { const m = this.m(i); m.position.copy(r.position); m.rotation.copy(r.rotation); } if (!this.parts[this.sw].gone) { const h = this.hand[1], e = this.m(this.la[1]), d = this.st === 'hit' ? V(h.x * .8, .05, -1) : this.st === 'wind' ? V(h.x * .4, 1, .5) : V(.15, .9, -.45); this.sd = (this.sd || d.clone()).lerp(d, .35).normalize(); const s = this.m(this.sw); s.position.set(0, -.5, 0).applyQuaternion(e.quaternion).add(e.position); s.quaternion.setFromUnitVectors(UP, this.sd); } if (this.parts[this.ua[1]].gone && !this.parts[this.sw].gone) this.G.gore.sever(this.parts[this.sw], V(0, 6, 0), { stone: true }); }
+  onStagger() { this.n = 0; this.wd = 0; this.open = 0; }
+  act(T, H) { const o = this.n % 2; if (this.open > 0) { T.lean = .55; T.y = .84; H[1].set(.4, .55, -.3); H[0].set(-.2, .6, -.35); } else { H[1].set(.3, 1.12, -.5); H[0].set(-.12, 1.2, -.52); } if (this.st === 'wind') { T.twist = o ? .9 : -.9; T.lean = -.05; H[1].set(o ? -.35 : .65, 1.55, .25); } else if (this.st === 'hit') { T.twist = o ? -.9 : .9; T.lean = .45; H[1].set(o ? .6 : -.5, .8, -.6); } this.snap = this.st === 'hit' ? 40 : 16; }
+  posed() { const to = this.m(this.torso), hd = this.m(this.head); for (const [i, r] of [[this.cr, hd], [this.pl, to]]) { const m = this.m(i); m.position.copy(r.position); m.rotation.copy(r.rotation); } if (!this.parts[this.sw].gone) { const h = this.hand[1], e = this.m(this.la[1]), d = this.st === 'hit' ? V(h.x * .8, .05, -1) : this.st === 'wind' ? V(h.x * .4, 1, .5) : this.open > 0 ? V(.2, -.75, -.6) : V(-.95, .5, -.12); this.sd = (this.sd || d.clone()).lerp(d, .35).normalize(); const s = this.m(this.sw); s.position.set(0, -.5, 0).applyQuaternion(e.quaternion).add(e.position); s.quaternion.setFromUnitVectors(UP, this.sd); } if (this.parts[this.ua[1]].gone && !this.parts[this.sw].gone) this.G.gore.sever(this.parts[this.sw], V(0, 6, 0), { stone: true }); }
 }
 export class Louse extends Enemy {
   constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Louse', hp: 9, speed: 8.5, dmg: 12, r: .6, h: .95, blood: .8, score: 70, vox: 'louse', scale: rr(.9, 1.15), ...o }); }
@@ -169,7 +188,7 @@ export class Leech extends Enemy {
 }
 // Act 2: kneels, paints you with a thread of ink, then puts a bolt through the room. CLANG it back.
 export class Bolter extends Human {
-  constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Bolter', hp: 12, speed: 4.4, dmg: 18, score: 120, scale: 1.12, vox: 'husk', gk: 'b', ...o }); this.pitch = 1.25; this.cd = rr(.8, 2.2); }
+  constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Bolter', hp: 12, speed: 4.4, dmg: 18, score: 120, scale: 1.12, vox: 'husk', gk: 'b', pal: ASH, ...o }); this.pitch = 1.25; this.cd = rr(.8, 2.2); }
   dress() { this.bow = this.part(geo('xbow', g => { g.box(.09, .1, 1.1, IR, { p: [0, 0, -.25] }); for (const s of [-1, 1]) { g.box(.62, .07, .08, IR2, { p: [s * .3, .02, -.66], r: [0, s * -.35, 0] }); } g.cyl(.018, .018, .9, 5, W2, { p: [0, .08, -.4], r: [1.571, 0, 0] }); g.cone(.05, .2, 4, BK, { p: [0, .08, -.92], r: [-1.571, 0, 0] }); }), this.la[1], null, { iron: true }); this.hood = this.part(geo('kettle', g => { g.cyl(.33, .36, .035, 12, IR, { p: [0, .24, 0] }); g.ball(.185, 1, IR, { s: [1, .75, 1], p: [0, .26, 0] }); g.box(.035, .05, .36, IR2, { p: [0, .39, 0] }); g.box(.2, .07, .05, IR, { p: [0, .13, -.15] }); }), this.head); }
   ai(dt, P, G) {
     const d = this.to(P.pos), L = d.length();
@@ -185,11 +204,44 @@ export class Bolter extends Human {
 }
 // Act 3: the king's banner. Everyone near it stops flinching. Cut the banner, and they all fall apart.
 export class Banner extends Human {
-  constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Bannerman', hp: 34, speed: 3.6, dmg: 14, r: .6, h: 2.3, mass: 1.8, blood: 1.5, score: 240, scale: 1.25, vox: 'husk', gk: 'n', bulk: 1.1, ...o }); this.pitch = .8; }
+  constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Bannerman', hp: 34, speed: 3.6, dmg: 14, r: .6, h: 2.3, mass: 1.8, blood: 1.5, score: 240, scale: 1.25, vox: 'husk', gk: 'n', bulk: 1.1, pal: DARK, ...o }); this.pitch = .8; }
   dress() { this.fl = this.part(geo('flag', g => { g.cyl(.035, .035, 3.9, 6, IR, { p: [0, .9, 0] }); g.cone(.1, .4, 4, IR2, { p: [0, 3.0, 0] }); g.box(1.35, .07, .07, IR, { p: [0, 2.6, 0] }); g.plate([[-.6, 2.56], [.6, 2.56], [.6, 1.1], [.3, 1.4], [0, .95], [-.3, 1.4], [-.6, 1.1]], .03, W); g.plate([[-.22, 2.2], [-.1, 2.0], [0, 2.3], [.1, 2.0], [.22, 2.2], [.2, 1.75], [-.2, 1.75]], .05, BK); }), this.la[1], null, { iron: true }); }
   ai(dt, P, G) { this.seek(dt, P, this.speed, 11); this.pulse = (this.pulse || 0) - dt; if (this.pulse <= 0) { this.pulse = .5; let n = 0; for (const e of G.enemies) if (e !== this && !e.boss && e.st !== 'spawn' && e.pos.distanceTo(this.pos) < 11) { e.rage = G.time + .8; e.rageGlow = true; n++; } this.beat = ((this.beat || 0) + 1) % 4; if (n && !this.beat) G.ring(this.pos, 11, true); } }
   act(T, H) { H[1].set(.34, 1.15, -.32); H[0].set(.24, .8, -.3); T.lean = .05; }
   posed() { const f = this.m(this.fl), h = this.hand[1]; f.position.set(h.x, h.y - .2, h.z); f.rotation.set(Math.sin(this.G.time * 2 + this.ph) * .06, 0, Math.sin(this.G.time * 1.6) * .05); }
-  onDie() { const G = this.G; G.style.add(160, 'NO KING, NO BANNER'); for (const e of G.enemies) if (e !== this && !e.boss && e.rage > G.time) { e.rage = 0; e.stagger(1.8); } G.ring(this.pos, 11, true); }
+  onDie() { const G = this.G; G.style.add(160, 'NO KING, NO BANNER'); for (const e of G.enemies) if (e !== this && !e.boss && e.rage > G.time) { e.rage = 0; if (!e.owed) e.stagger(1.8); } G.ring(this.pos, 11, true); }
 }
-export const KINDS = { bolter: Bolter, banner: Banner,  husk: Husk, wineskin: Wineskin, doorman: Doorman, paladin: Paladin, louse: Louse, chorister: Chorister, leech: Leech };
+// A coffin that walks. Iron all over, except one red seam: cut along it and he comes apart whole.
+export class Casket extends Enemy {
+  constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Casket', hp: 46, speed: 3.4, dmg: 22, r: .72, h: 2.9, mass: 4.5, blood: 3, score: 240, scale: 1.16, vox: 'husk', ...o }); this.pitch = .45; this.tilt = 0; this.wob = 0; this.seam = pick(G.act ? [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4] : [0, Math.PI / 2]); this.parts[this.sm].mesh.userData.a = this.seam; }
+  build() {
+    this.body = this.part(geo('cask', g => { const o = k => [[-.4, 0], [-.66, 1.62], [-.42, 2.3], [.42, 2.3], [.66, 1.62], [.4, 0]].map(([x, y]) => [x * k, 1.15 + (y - 1.15) * k]); g.plate(o(1), .62, 0x2b2c32); g.plate(o(.9), .74, 0x4b4c55); g.plate(o(.78), .8, 0x2f3036); for (const y of [.5, 1.75]) g.box(1.28 + (y - .5) * .1, .12, .78, IR2, { p: [0, y, 0] }); for (const [x, y] of [[-.5, .5], [.5, .5], [-.55, 1.75], [.55, 1.75]]) g.cone(.07, .16, 4, IR2, { p: [x, y, -.44], r: [-1.57, 0, 0] }); for (let i = 0; i < 5; i++) { const a = (i / 4 - .5) * 1.9; g.spike([Math.sin(a) * .42, 2.2 + Math.cos(a) * .08, 0], [Math.sin(a), Math.cos(a), 0], .055, .5 + .2 * Math.cos(a), 4, IR2); }
+      g.ball(.2, 1, W, { s: [.85, 1.15, .6], p: [0, 2.02, -.38] }); for (const q of [-1, 1]) g.ball(.045, 0, BK, { p: [q * .07, 2.05, -.49] }); g.ball(.05, 0, BK, { s: [1, 1.7, 1], p: [0, 1.91, -.48] }); }), null, null, { iron: true });
+    this.sm = this.part(geo('caskseam', g => { g.box(1.3, .085, .1, 0xd00018); }), this.body, null, { mat: this.smat = inkMaterial('body') });
+    this.lg = [0, 1].map(i => this.part(geo('caskleg', g => { g.cyl(.1, .07, .5, 6, W, { p: [0, -.22, 0] }); g.box(.17, .09, .32, W2, { p: [0, -.46, -.07] }); }), this.body)); this.am = [0, 1].map(i => this.part(geo('caskarm', g => { g.cyl(.065, .05, 1.15, 6, W, { p: [0, -.55, 0] }); for (let k = -1; k <= 1; k++) g.cone(.03, .32, 4, BK, { p: [k * .05, -1.25, 0], r: [Math.PI, 0, k * .2] }); }), this.body, null, { sev: true }));
+  }
+  get down() { return this.st === 'down'; }
+  get center() { const f = fwd(this.yaw), k = Math.sin(this.tilt); return V(this.pos.x + f.x * k * 1.4, this.pos.y + .5 + 1 * Math.cos(this.tilt), this.pos.z + f.z * k * 1.4); }
+  hurt(c) {
+    const G = this.G; if (this.dead) return; const along = Math.abs(Math.sin(c.ang - this.seam)) < .5 && c.src !== 'shock' && c.src !== 'body'; if (c.dmg > 50) return super.hurt(c);
+    if (along || this.down) { if (along) { G.style.add(160, 'ALONG THE LINE'); G.nick(.1); c = { ...c, dmg: 12 }; } return super.hurt(c); }
+    if (this.strong(c) || G.player.s.fell) { G.sparks(c.at, 14); G.snd('doorman_block', { pos: c.at }); return super.hurt({ ...c, dmg: Math.min(c.dmg * .45, 2) }); }
+    if (c.src === 'light') G.player.bounce(this, c.at); else G.sparks(c.at, 12); return 'block';
+  }
+  ai(dt, P, G) {
+    const d = this.to(P.pos), L = d.length();
+    if (this.st === 'wind') { this.move(dt, 0, 0, 0); if (this.t < .5) this.face(d.x, d.z, 5, dt); this.tilt = -.22 * Math.min(1, this.t * 3); if (this.t > .8) { this.st = 'fall'; this.t = 0; G.snd('boss_step', { pos: this.pos }); } }
+    else if (this.st === 'fall') { this.tilt = -.22 + Math.min(1, this.t / .24) ** 2 * 1.75; if (this.t > .24) { this.st = 'down'; this.t = 0; this.token(false); G.snd('slam_impact', { pos: this.pos, gain: .8 }); G.cam.kick(.45); const c = this.center; G.ring(c, 2.6); for (let i = 0; i < 24; i++) G.sparkL.push({ x: c.x, y: .2, z: c.z, vx: rr(-9, 9), vy: rr(1, 7), vz: rr(-9, 9), t: rr(.2, .4) }); this.strike(3.5, .5, this.dmg, { knock: 14, unblockable: true }); } }
+    else if (this.st === 'down') { this.move(dt, 0, 0, 0); this.tilt = 1.53; if (this.t > 1.5) { this.st = 'rise'; this.t = 0; } }
+    else if (this.st === 'rise') { this.tilt = 1.53 * (1 - smooth(Math.min(1, this.t / .5))); if (this.t > .5) { this.st = 'idle'; this.tilt = 0; this.cd = rr(1.2, 2.2); } }
+    else { this.tilt = 0; this.seek(dt, P, this.speed); if (this.cd <= 0 && L < 3.9 && this.token(true)) { this.st = 'wind'; this.t = 0; this.warn(2.6, 1.8, true); } }
+  }
+  stagger(t) { if (this.st === 'fall' || this.st === 'down') return; this.wob = 1; if (this.hp > 0 && this.st === 'wind') return; super.stagger(Math.min(t, .25)); }
+  pose(dt) {
+    const sp = Math.hypot(this.vel.x, this.vel.z), ol = this.ph; this.ph += sp * dt * 2.1; if (sp > 1 && Math.floor(ol / Math.PI) !== Math.floor(this.ph / Math.PI)) this.G.snd('doorman_step', { pos: this.pos, gain: .45 }); this.wob = Math.max(0, this.wob - dt * 3); const w = Math.sin(this.ph) * .13 * clamp(sp / 3, 0, 1) + Math.sin(this.G.time * 40) * .05 * this.wob + (this.st === 'wind' ? Math.sin(this.t * 60) * .03 : 0), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.tilt, 0, w)), up = .42 * Math.cos(clamp(this.tilt, 0, 1.57)) + .38 * Math.sin(Math.max(0, this.tilt));
+    const set = (i, x, y, z, e) => { const m = this.m(i); m.position.set(x, y, z).applyQuaternion(q); m.position.y += up; m.quaternion.copy(q); if (e) m.quaternion.multiply(e); }; set(this.body, 0, 0, 0); const T = THREE.Quaternion, E = THREE.Euler; set(this.sm, 0, 1.12, -.4, new T().setFromEuler(new E(0, 0, this.seam))); for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, c = Math.sin(this.ph + i * Math.PI) * clamp(sp / 3, 0, 1); set(this.lg[i], s * .22, .06, 0, new T().setFromEuler(new E(c * .6, 0, 0))); if (!this.parts[this.am[i]].gone) set(this.am[i], s * .62, 1.55, -.1, new T().setFromEuler(new E(this.st === 'wind' || this.tilt > .3 ? 2.2 : .35 + c * .4, 0, s * .28))); }
+    this.smat.userData.u.uGlow.value.setRGB(.55 + .3 * Math.sin(this.G.time * 6), 0, .02); this.smat.userData.u.uBlood.value = 0;
+  }
+  remove() { super.remove(); this.smat.dispose(); }
+}
+export const KINDS = { casket: Casket, bolter: Bolter, banner: Banner,  husk: Husk, wineskin: Wineskin, doorman: Doorman, paladin: Paladin, louse: Louse, chorister: Chorister, leech: Leech };

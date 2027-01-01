@@ -33,3 +33,6 @@
 
 .fps{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);font:600 13px/1 ui-monospace,Consolas,monospace;color:#fff;background:#0b0b0dcc;padding:5px 8px;z-index:50;pointer-events:none;white-space:pre}.fps:empty{display:none}
 .warn.gl{bottom:auto;top:16px;right:16px;max-width:420px;background:#c8000f;color:#fff}
+
+.meet{position:absolute;left:50%;bottom:19vh;transform:translateX(-50%);text-align:center;opacity:0;pointer-events:none;background:var(--k);color:var(--p);padding:1.2vh 3vh 1.5vh;border-left:1vh solid var(--r);max-width:92vh}.meet b{display:block;font:800 6.4vh/.95 Pirata;color:#fff}.meet span{font-weight:600;font-size:2.7vh}.meet kbd{color:var(--k)}.meet.go{animation:meet 4.6s cubic-bezier(.2,.9,.2,1)}@keyframes meet{0%{opacity:0;transform:translateX(-50%) scaleX(.2)}5%,88%{opacity:1;transform:translateX(-50%)}100%{opacity:0;transform:translateX(-50%) translateY(2vh)}}
+.dyes .next{font-size:2.5vh;font-weight:600;margin:-1vh 0 .6vh}.dyes .next i{font-style:normal;background:var(--p);color:var(--k);padding:.2vh 1.2vh;margin-left:1vh}.cards u{text-decoration:none;margin-top:auto;font-weight:800;font-size:1.9vh;line-height:1.1;color:#fff;background:var(--r);padding:.6vh 1vh}.cards button{height:50vh}

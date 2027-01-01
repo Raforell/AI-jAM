@@ -1,6 +1,6 @@
 // The way to the next castle: a slingshot the size of a church. No words. He does not even move.
 import * as THREE from 'three';
-import { V, clamp, lerp, smooth, rr, rnd, UP } from './util.js';
+import { V, clamp, lerp, smooth, rr, rnd, UP, yawOf } from './util.js';
 import { Geo } from './geo.js';
 import { inkMaterial, inkU } from './ink.js';
 import { beam, castle } from './places.js';
@@ -64,4 +64,44 @@ export class Flight {
   }
   cancel() { this.done = () => { }; this.finish(); this.G.cam.cine = null; this.G.cut = false; }
   finish() { if (this.over) return; this.over = true; const G = this.G; G.ui.skip(0); this.roar?.stop(.1); for (const f of this.fire) { G.scene.remove(f); f.material.dispose(); } G.player.brace = 0; G.cam.c.far = 220; G.player.k.root.rotation.set(0, 0, 0); G.flash(1); G.snd('column_fall'); G.input.end(); this.done(); }
+}
+
+// Inside the castle: the wall holds, cracks, and comes in with him. Runs as `G.flight`, after the arena is built.
+const A = { crack: .55, burst: .95, land: 1.42, rise: 2.25, turn: 2.85, end: 3.4 };
+export class Arrival {
+  constructor(G) {
+    this.G = G; this.t = 0; const W = G.world, P = G.player, b = W.b, z = this.z = (b.type === 'circle' ? b.r : b.hz) + .1, th = W.T, night = G.act === 1; G.cut = true; G.noDir = true; G.ui.hudEl.classList.add('off'); this.hold = 0;
+    for (const c of W.cols.slice()) if (Math.abs(c.x) < 4.5 && c.z > 2) { W.g.remove(c.mesh); W.cols.splice(W.cols.indexOf(c), 1); } // nothing stands in his way
+    // the wall: a frame that stays and a plug that does not
+    const fr = new Geo(), bw = 2.1, bh = 1.45; this.plug = []; const pl = new Geo(); for (let r = 0; r < 8; r++) for (let c = -5; c <= 5; c++) { const x = (c + (r % 2 ? .5 : 0)) * bw, y = (r + .5) * bh, hole = (x / 4.3) ** 2 + ((y - 4.6) / 3.9) ** 2 < 1, o = [bw - .07, bh - .07, 1.5 + rnd() * .22]; if (hole) { this.plug.push([x, y, o]); pl.box(...o, rnd() < .3 ? th.dark : th.stone, { p: [x, y, z] }); } else fr.box(...o, rnd() < .3 ? th.dark : th.stone, { p: [x, y, z] }); }
+    for (const s of [-1, 1]) { fr.box(2.2, 14, 2.8, th.stone, { p: [s * 12.2, 7, z] }); fr.add(new THREE.ConeGeometry(1.9, 4.2, 4), th.dark, { p: [s * 12.2, 16, z], r: [0, .785, 0] }); fr.box(.9, 11.6, 2.3, th.dark, { p: [s * 7.2, 5.8, z] }); } for (let i = -5; i <= 5; i++) fr.box(1.2, 1.1, 1.5, th.stone, { p: [i * 2.1, 12.1, z] }); fr.box(24, .5, 2.1, th.dark, { p: [0, 11.6, z] });
+    const mk = g => { const m = new THREE.Mesh(g.build(), W.mat); m.castShadow = m.receiveShadow = true; W.g.add(m); return m; }; this.frame = mk(fr); this.wall = mk(pl); const bk = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), new THREE.MeshBasicMaterial({ color: night ? 0xf4f1e9 : 0x0b0b0e, fog: false })); bk.position.set(0, 5.4, z + 1.1); bk.rotation.y = Math.PI; W.g.add(bk); this.cracks = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: night ? 0xf4f1e9 : 0x0b0b0e, side: THREE.DoubleSide, fog: false })); this.cracks.visible = false; W.g.add(this.cracks); this.crackle();
+    for (const e of G.enemies) { e.ai = () => { }; e.yaw = yawOf(-e.pos.x, z - e.pos.z); } this.fire = makeFire(G.scene); P.sword = null; P.sw = null; P.charge = -1; P.slam = P.slide = 0; P.ground = true; P.vel.set(0, 0, 0); P.brace = 2; P.cape.fresh = true; P.pos.set(0, -30, z + 8); P.k.root.visible = P.cape.mesh.visible = false; G.cam.cine = c => this.shoot(c); Sound.music.setIntensity(.15); G.cam.tr = 0;
+  }
+  crackle() { const p = [], seg = (x, y, a, n, w) => { for (let i = 0; i < n; i++) { const l = rr(.5, 1.1), X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l, u = -Math.sin(a) * w, v = Math.cos(a) * w, w2 = w * .8, z = this.z - .9; p.push(x + u, y + v, z, x - u, y - v, z, X + u * .8, Y + v * .8, z, X + u * .8, Y + v * .8, z, x - u, y - v, z, X - u * .8, Y - v * .8, z); if (n > 2 && rnd() < .45) seg(X, Y, a + rr(-1, 1), n - i - 2, w * .6); x = X; y = Y; w = w2; a += rr(-.55, .55); } }; for (let i = 0; i < 11; i++) seg(0, 4.6, i / 11 * 6.283 + rr(-.2, .2), 6, .09); this.cracks.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); }
+  burst() {
+    const G = this.G; this.wall.visible = this.cracks.visible = false; G.freeze(.1); G.flash(1); G.cam.tr = .85; for (const s of ['boss_slam', 'column_fall', 'fullred_start']) G.snd(s); Sound.music.setIntensity(1); const box = (x, y, z, o, v, w) => { const g = new Geo().box(...o, rnd() < .3 ? G.world.T.dark : G.world.T.stone, { p: [x, y, z] }).build().attributes; G.gore.spawn({ p: g.position.array, n: g.normal.array, c: g.color.array, m: g.meat.array }, v, w, { stone: true, grace: .5 }); };
+    for (const [x, y, o] of this.plug) { const k = 1 - Math.min(1, Math.hypot(x / 4.3, (y - 4.6) / 3.9)); for (const h of [-1, 1]) { const sx = (x || h) < 0 ? -1 : 1; box(x + h * o[0] * .25, y, this.z - 1.4, [o[0] * .48, o[1] * rr(.6, 1), o[2] * rr(.5, .8)], V(sx * rr(3, 11) + x * rr(.6, 1.6), rr(0, 6) + (y - 4) * .8, -rr(5, 13) - k * 8), V(rr(-7, 7), rr(-7, 7), rr(-7, 7))); } } for (let i = 0; i < 16; i++) { const q = rr(.16, .42); box(rr(-3.5, 3.5), rr(1.5, 7.5), this.z - 1.6, [q, q * rr(.6, 1), q], V(rr(-9, 9), rr(0, 10), -rr(6, 30)), V(rr(-15, 15), rr(-15, 15), rr(-15, 15))); } G.sparks(V(0, 5, this.z - 1), 60);
+  }
+  land() { const G = this.G, P = G.player; for (const f of this.fire) f.visible = false; P.brace = 0; P.kneel = 1; P.cape.fresh = true; P.k.root.rotation.set(0, 0, 0); P.pos.y = G.world.ground(0, 0, 9); P.vel.set(0, 0, 0); G.snd('slam_impact'); G.snd('boss_slam', { gain: .7 }); G.freeze(.12); G.flash(.7); G.cam.tr = .8; const P0 = P.pos.clone(); for (const e of G.enemies) delete e.ai; G.shock(P0, 7.5, 9, 13, true); for (const r of [4, 8, 12]) G.ring(P0, r, r > 8); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; G.sparkL.push({ x: 0, y: .3, z: 0, vx: Math.cos(a) * 17, vy: rr(1, 5), vz: Math.sin(a) * 17, t: .4 }); G.blood.drop(Math.cos(a), P0.y + .3, Math.sin(a), Math.cos(a) * rr(5, 14), rr(4, 12), Math.sin(a) * rr(5, 14), rr(.05, .13)); } for (const e of G.enemies) e.ai = () => { }; }
+  update(dt) {
+    const G = this.G, P = G.player, o = this.t, t = this.t += dt, at = k => o < k && t >= k; const any = ['atk', 'jump', 'dash', 'throw', 'slide'].some(k => G.input.held(k)); this.hold = any && t > A.land + .2 ? this.hold + 1 / 60 : 0; if (this.hold > .25) return this.finish();
+    if (at(.05) || at(A.crack)) { G.snd('column_crack', { gain: .9 }); G.cam.tr = .45; } if (at(.05)) for (let i = 0; i < 10; i++) this.dust(); if (at(A.crack)) { this.cracks.visible = true; for (let i = 0; i < 26; i++) this.dust(); } if (at(A.burst)) { this.burst(); for (const f of this.fire) f.visible = true; P.k.root.visible = P.cape.mesh.visible = true; P.cape.fresh = true; } if (at(A.land)) this.land(); if (at(A.rise)) { P.kneel = 0; P.aura = true; G.snd('sword_drag', { gain: .8 }); } if (at(A.turn)) P.aura = false;
+    const u = clamp((t - A.burst) / (A.land - A.burst), 0, 1); P.face = P.yaw = 0; P.ground = true;
+    if (t >= A.burst && t < A.land) { const was = P.pos.clone(); P.pos.set(0, lerp(4.4, .2, u * u) + Math.sin(u * 3.14) * .7, lerp(this.z - .5, 0, u)); const v = V().subVectors(P.pos, was).multiplyScalar(1 / Math.max(dt, .001)); P.vel.set(0, 0, -16); P.animate(dt, V(), 0); P.vel.set(0, 0, 0); const d = V(0, -.22, -1).normalize(), c = P.center.addScaledVector(d, -.2), q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), d.clone().negate()); P.k.root.rotation.set(-.35, 0, 0, 'YXZ'); P.k.root.updateMatrixWorld(true); P.cape.update(.0166, P.k.torso, P.pos, V(0, 0, 1), -99, V(Math.sin(t * 40) * 14, 14, 62)); P.cape.soak = 1; this.fire.forEach((f, i) => { f.scale.multiplyScalar(f.userData.big ? 1 : 1.5); f.userData.big = 1; f.position.copy(c).addScaledVector(d, i * .25); f.quaternion.copy(q); f.material.uniforms.a.value = 1; }); if (dt > .004) for (let i = 0; i < 6; i++) G.blood.drop(c.x + rr(-1, 1), c.y + rr(-1, 1), c.z + rr(0, 3), rr(-3, 3), rr(-1, 4), v.z * .2, rr(.04, .1), 0); }
+    else if (t >= A.land) { P.vel.set(0, 0, 0); P.animate(dt, V(), 0); }
+    G.world.follow(t < A.burst ? V(0, 0, this.z - 8) : P.pos); if (t >= A.end) this.finish();
+  }
+  dust() { const G = this.G, a = rr(0, 6.28), r = rr(0, 4); G.sparkL.push({ x: Math.cos(a) * r, y: 4.6 + Math.sin(a) * r, z: this.z - 1, vx: rr(-2, 2), vy: rr(-3, 1), vz: -rr(1, 6), t: rr(.3, .8) }); }
+  shoot(c) {
+    const t = this.t, P = this.G.player, Z = this.z, R = Math.min(Z - 6, 17); c.up.set(0, 1, 0); this.G.post.fin.uniforms.speed.value = t > A.burst && t < A.land ? .8 : 0;
+    if (t < A.burst) { const k = smooth(t / A.burst); c.position.set(lerp(-1.6, -1.2, k), 1.0, lerp(Z - R, Z - R + 1.4, k)); c.lookAt(0, 4.4, Z); c.fov = 62; } // over their heads. everyone is looking at the wall
+    else if (t < A.land) { const u = (t - A.burst) / (A.land - A.burst); c.position.set(3.4, 1.3, -5.5); c.lookAt(P.pos.x, lerp(4, 1.1, u), P.pos.z); c.fov = lerp(46, 62, u); } // and he comes straight at you
+    else if (t < A.turn) { const u = (t - A.land) / (A.turn - A.land), a = lerp(2.72, 3.0, smooth(u)), r = lerp(5.4, 4.1, smooth(u)); c.position.set(Math.sin(a) * r, P.pos.y + lerp(.5, .95, u), Math.cos(a) * r); c.lookAt(0, P.pos.y + lerp(1.3, 1.75, smooth(u)), 0); c.fov = 58; } // what came through the wall, and the hole it made
+    else { const u = smooth((t - A.turn) / (A.end - A.turn)), a = lerp(3.0, .17, u), r = lerp(4.1, 5, u); c.position.set(Math.sin(a) * r, P.pos.y + lerp(.95, 2.5, u), Math.cos(a) * r); c.lookAt(lerp(0, .7, u), P.pos.y + 1.7, lerp(0, -2, u)); c.fov = lerp(58, 74, u); }
+    c.updateProjectionMatrix();
+  }
+  end() { if (this.over) return; this.over = true; const G = this.G, P = G.player; for (const f of this.fire) { G.scene.remove(f); f.material.dispose(); } for (const e of G.enemies) { delete e.ai; e.cd = rr(.3, 1.2); } for (const b of G.gore.list) if (b.stone) b.t = Math.max(b.t, 43.5); /* the rubble sinks away: it was for show */ P.brace = P.kneel = 0; P.aura = false; P.k.root.rotation.set(0, 0, 0); P.k.root.visible = P.cape.mesh.visible = true; if (this.t < A.land) { P.place(0, 0, 0, G.world.ground(0, 0, 9)); this.wall.visible = this.cracks.visible = false; } P.inv = 1; G.cam.cine = null; G.cut = false; G.noDir = false; G.cam.yaw = 0; G.cam.pitch = -.12; G.cam.L = 5; G.cam.f.copy(P.pos).y += 1.62; }
+  cancel() { this.end(); }
+  finish() { const G = this.G; this.end(); G.flight = null; G.ui.hud(true); G.input.end(); }
 }
