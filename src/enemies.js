@@ -4,6 +4,7 @@ import { V, clamp, lerp, damp, dampAngle, rnd, rr, yawOf, fwd, UP, smooth, pick 
 import { Geo } from './geo.js';
 import { inkMaterial } from './ink.js';
 import { limb, aim } from './rig.js';
+import { keyed, pose as moPose, cycle } from './moves.js';
 
 const PALE = [0xf3f0ea, 0xd9d4ca], DARK = [0x44454d, 0x2b2c32], ASH = [0x9a989a, 0x77767a]; // husks are bone. anything that needs a plan is not
 const W = 0xf3f0ea, W2 = 0xd9d4ca, BK = 0x0b0b0e, BN = 0xe9dfca, IR = 0x3c3e46, IR2 = 0x777b86;
@@ -67,6 +68,7 @@ export class Enemy {
     const G = this.G, P = G.player; if (this.rage > G.time) dt *= 1.3; this.t += dt; this.cd -= dt; this.hitCd -= dt; this.flash = Math.max(0, this.flash - dt * 9); const u = this.mat.userData.u; u.uFlash.value = this.flash > .5 ? (this.boss ? .3 : 1) : 0; u.uBlood.value = this.bl; if (this.rageGlow) { const r = this.rage > G.time; u.uGlow.value.setRGB(r ? .22 + .12 * Math.sin(G.time * 14 + this.ph) : 0, 0, 0); this.rageGlow = r; }
     if (this.owed && this.rage <= G.time && (this.owedT -= dt) <= 0) { const c = this.owed; c.at = this.center; G.snd('slice_final', { pos: this.pos, gain: .7 }); return this.die(c); }
     if (this.st === 'spawn') { const k = clamp(this.t / (this.spawnT || .55), 0, 1); u.uDissolve.value = 1 - k; if (k >= 1) { u.uDissolve.value = 0; this.st = 'idle'; this.t = 0; } }
+    else if (this.show > 0) { this.show -= dt; this.move(dt, 0, 0, 0); this.onShow?.(dt); }
     else if (this.stag > 0) { this.stag -= dt; if (this.ground) this.move(dt, 0, 0, 0, 5); } else this.ai(dt, P, G);
     if (!this.fly) { this.vel.y -= 26 * dt; } this.pos.addScaledVector(this.vel, dt); G.world.collide(this.pos, this.r, this.h); const gy = G.world.ground(this.pos.x, this.pos.z, this.pos.y + .5); if (!this.fly) { if (this.pos.y <= gy) { if (!this.ground && this.vel.y < -9) G.snd('gib_land', { pos: this.pos, gain: .5 }); this.pos.y = gy; this.vel.y = 0; this.ground = true; } else this.ground = this.pos.y - gy < .05; }
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw; this.pose(dt);
@@ -101,9 +103,9 @@ export class Human extends Enemy {
     const q = this.q, T = { y: .92, lean: .28, twist: 0, head: -.2, sway: 0 }, sp = Math.hypot(this.vel.x, this.vel.z), lx = (this.vel.x * Math.cos(this.yaw) - this.vel.z * Math.sin(this.yaw)) / (sp || 1), lz = (this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw)) / (sp || 1); this.ph += sp * dt * 1.5 / this.scale + dt * .6; const st = clamp(sp / 5, 0, 1) * .42, c = Math.cos(this.ph), s = Math.sin(this.ph);
     const F = [V(-.14 + lx * c * st, Math.max(0, -s) * .22 * clamp(sp / 3, 0, 1), lz * c * st), V(.14 - lx * c * st, Math.max(0, s) * .22 * clamp(sp / 3, 0, 1), -lz * c * st)];
     const H = [V(-.36, .78 + s * .05, -.28 - c * st * .6), V(.36, .78 - s * .05, -.28 + c * st * .6)]; T.sway = s * .07; if (!this.ground) { F[0].set(-.2, .2, .3); F[1].set(.2, .35, -.1); H[0].set(-.6, 1.5, .1); H[1].set(.6, 1.6, 0); T.lean = -.3; } if (this.stag > 0) { T.lean = -.4; T.head = .5; H[0].set(-.6, 1.2, .25); H[1].set(.6, 1.3, .2); }
-    if (this.heavy) this.gait(dt, T, F, sp); this.act?.(T, H, F); const k = this.snap || 14; if (this.heavy) this.spring(dt, T, H, F, k); else { for (const i in T) q[i] = damp(q[i], T[i], k, dt); for (let i = 0; i < 2; i++) { this.hand[i].lerp(H[i], 1 - Math.exp(-k * 1.3 * dt)); this.foot[i].lerp(F[i], 1 - Math.exp(-25 * dt)); } }
+    this.elOn = false; if (this.heavy) this.gait(dt, T, F, sp); this.fo = null; this.act?.(T, H, F); const k = this.snap || 14; if (this.heavy) this.spring(dt, T, H, F, k); else { for (const i in T) q[i] = damp(q[i], T[i], k, dt); for (let i = 0; i < 2; i++) { this.hand[i].lerp(H[i], 1 - Math.exp(-k * 1.3 * dt)); this.foot[i].lerp(F[i], 1 - Math.exp(-25 * dt)); } }
     const hp = this.m(this.hips), to = this.m(this.torso), hd = this.m(this.head); hp.position.set(0, q.y, 0); hp.rotation.set(q.lean * .3, q.twist * .3, 0); to.position.set(0, q.y + .08, 0); to.rotation.set(-q.lean, q.twist, q.sway, 'YXZ'); to.updateMatrix(); hd.position.set(0, .7, -.05).applyMatrix4(to.matrix); hd.rotation.set(-q.head - q.lean * .3, q.twist * .4, q.sway * 2, 'YXZ');
-    const p = V(); for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; limb(this.m(this.ul[i]), this.m(this.ll[i]), V(s * .11, q.y - .06, 0), V(this.foot[i].x, this.foot[i].y + .06, this.foot[i].z), .45, .44, p.set(s * .15, 0, -1)); const ak = this.armK || 1; this.reach?.(i, s, to); limb(this.m(this.ua[i]), this.m(this.la[i]), V(s * (this.shX || .27 * (this.bulk || 1)), .54, 0).applyMatrix4(to.matrix), this.hand[i], .42 * ak, .5 * ak, this.pole ? p.copy(this.pole).setX(s * this.pole.x) : p.set(s, -.5, .7)); if (ak !== 1) { this.m(this.ua[i]).scale.setScalar(ak); this.m(this.la[i]).scale.setScalar(ak); } } this.posed?.(dt);
+    const p = V(); for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; limb(this.m(this.ul[i]), this.m(this.ll[i]), V(s * .11, q.y - .06, 0), V(this.foot[i].x, this.foot[i].y + .06, this.foot[i].z), .45, .44, p.set(s * .15, 0, -1)); const ak = this.armK || 1; this.reach?.(i, s, to); const sh = V(s * (this.shX || .27 * (this.bulk || 1)), .54, 0).applyMatrix4(to.matrix); if (this.elOn) p.copy(this.el[i]).sub(sh.clone().add(this.hand[i]).multiplyScalar(.5)).addScaledVector(V(s, -.2, .2), .08); limb(this.m(this.ua[i]), this.m(this.la[i]), sh, this.hand[i], .42 * ak, .5 * ak, this.elOn ? p : this.pole ? p.copy(this.pole).setX(s * this.pole.x) : p.set(s, -.5, .7)); if (ak !== 1) { this.m(this.ua[i]).scale.setScalar(ak); this.m(this.la[i]).scale.setScalar(ak); } } this.posed?.(dt);
   }
 }
 
@@ -116,15 +118,23 @@ Object.assign(Human.prototype, {
   },
   gait(dt, T, F, sp) {
     const S = this.scale, c = Math.cos(this.yaw), s = Math.sin(this.yaw), W = this.hipW || .17, G = this.G, t = this.ft ||= [-1, 1].map(k => ({ p: V(this.pos.x + c * k * W * S, 0, this.pos.z - s * k * W * S), a: V(), u: 1, k }));
-    const dur = clamp(.5 - sp * .03, .2, .5) * (this.stepK || 1), moving = t.some(f => f.u < 1); let lift = 0, lean = 0;
+    const dur = this.fo ? .17 : Math.min(clamp(.5 - sp * .03, .2, .5) * (this.stepK || 1), sp > .5 ? .72 * S / sp : 9), /* faster means quicker steps, never both feet at once */ lead = dur * .5; let lift = 0, lean = 0, next = null, best = S * (sp > 1 ? .3 : .1);
     for (const f of t) {
-      const gx = this.pos.x + c * f.k * W * S + this.vel.x * dur * .62, gz = this.pos.z - s * f.k * W * S + this.vel.z * dur * .62, far = Math.hypot(gx - f.p.x, gz - f.p.z);
-      if (f.u >= 1 && this.ground && (!moving || far > S * .85) && far > S * (sp > 1 ? .2 : .1) && f.k !== this.lastF || far > S * 1.5) { if (far > S * 2.2) { f.p.set(gx, 0, gz); } f.a.copy(f.p); f.u = 0; this.lastF = f.k; }
+      const fo = this.fo?.[f.k > 0 ? 1 : 0], ox = fo ? fo.x * 1.15 : f.k * W, oz = fo ? fo.z * 1.1 : 0; f.gx = this.pos.x + (c * ox + s * oz) * S + this.vel.x * lead; f.gz = this.pos.z + (c * oz - s * ox) * S + this.vel.z * lead;
+      const far = Math.hypot(f.gx - f.p.x, f.gz - f.p.z); if (f.u >= 1 && far > S * 1.9) { f.p.x = f.gx - this.vel.x * lead * f.k; f.p.z = f.gz - this.vel.z * lead * f.k; } else if (f.u >= 1) { const w = far * (f.k === this.lastF ? .6 : 1); if (w > best) { best = w; next = f; } }
+    }
+    if (next && this.ground && !t.some(f => f.u < 1)) { next.a.copy(next.p); next.u = 0; this.lastF = next.k; } // one foot at a time, the one left furthest behind
+    for (const f of t) { const gx = f.gx, gz = f.gz;
       if (f.u < 1) { f.u = Math.min(1, f.u + dt / dur); const e = smooth(f.u); f.p.x = lerp(f.a.x, gx, e); f.p.z = lerp(f.a.z, gz, e); f.h = Math.sin(f.u * 3.1416) * .24; lift += f.h; lean -= f.k * f.h; if (f.u >= 1) { f.h = 0; if (sp > .8) { G.snd('boss_step', { pos: this.pos, gain: clamp(sp / 5, .4, 1) }); this.onStep?.(f); } } }
       const dx = (f.p.x - this.pos.x) / S, dz = (f.p.z - this.pos.z) / S, i = f.k > 0 ? 1 : 0; if (this.ground) F[i].set(dx * c - dz * s, f.h || 0, dx * s + dz * c);
     }
-    if (t[0].u >= 1 && t[1].u >= 1 && sp < .5) this.lastF = 0; T.sway = lean * .55; T.y -= .05 - lift * .12; T.twist += lean * .5;
+    if (t[0].u >= 1 && t[1].u >= 1 && sp < .5) this.lastF = 0; if (!this.fo) { T.sway = lean * .55; T.y -= .05 - lift * .12; T.twist += lean * .5; }
+    for (const f of t) if (f.u < 1) this.wp = (f.k > 0 ? 0 : .5) + f.u * .5; // where we are in the stride
   },
+  // wear a captured pose. o: how much of each channel to take, so a giant can be slower and broader than the man was
+  wear(T, H, m, o = {}) { const k = o.k ?? 1; T.y = lerp(T.y, m.y - .01, k) ; T.lean = lerp(T.lean, m.lean * (o.lean ?? 1.15) + (o.hunch || 0), k); T.twist = lerp(T.twist, m.twist * (o.twist ?? 1.15), k); T.sway = lerp(T.sway, m.sway * (o.sway ?? 1.2), k); for (let i = 0; i < 2; i++) { H[i].lerp(m.h[i], k); (this.el ||= [V(), V()])[i].copy(m.e[i]); } this.elOn = k > .5; if (o.feet) this.fo = (this.fo0 ||= [V(), V()]).map((v, i) => v.copy(m.f[i])); },
+  // captured walk, played by our own feet: only the way the weight rolls over them
+  stride(T, H, name, o) { const sp = Math.hypot(this.vel.x, this.vel.z), k = clamp(sp / 2, 0, 1); if (!k || this.wp === undefined) return; const m = cycle(name, this.wp); T.y += (m.y - .88) * o.y * k; T.lean += m.lean * o.lean * k; T.twist += m.twist * o.twist * k; T.sway += m.sway * o.sway * k; for (let i = 0; i < 2; i++) { H[i].z += m.h[i].z * o.arm * k; H[i].y += (m.h[i].y - .75) * o.arm * .6 * k; } },
 });
 export class Husk extends Human {
   constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Husk', hp: 9, speed: rr(5.4, 7.6), dmg: 12, scale: rr(.96, 1.12), vox: 'husk', ...o }); this.pitch = rr(.85, 1.15); this.rush = rnd() < .4; }
@@ -178,8 +188,8 @@ export class Paladin extends Human {
     else { this.open -= dt; this.seek(dt, P, this.open > 0 ? 1.5 : this.speed, this.cd > 0 ? 4.5 : 0); if (this.cd <= 0 && L < 5.5 && this.token(true)) { this.st = 'wind'; this.t = 0; this.n = 0; G.snd('paladin_ready', { pos: this.pos }); this.warn(2.6, 1.3); } }
   }
   onStagger() { this.n = 0; this.wd = 0; this.open = 0; }
-  act(T, H) { const o = this.n % 2; if (this.open > 0) { T.lean = .55; T.y = .84; H[1].set(.4, .55, -.3); H[0].set(-.2, .6, -.35); } else { H[1].set(.3, 1.12, -.5); H[0].set(-.12, 1.2, -.52); } if (this.st === 'wind') { T.twist = o ? .9 : -.9; T.lean = -.05; H[1].set(o ? -.35 : .65, 1.55, .25); } else if (this.st === 'hit') { T.twist = o ? -.9 : .9; T.lean = .45; H[1].set(o ? .6 : -.5, .8, -.6); } this.snap = this.st === 'hit' ? 40 : 16; }
-  posed() { const to = this.m(this.torso), hd = this.m(this.head); for (const [i, r] of [[this.cr, hd], [this.pl, to]]) { const m = this.m(i); m.position.copy(r.position); m.rotation.copy(r.rotation); } if (!this.parts[this.sw].gone) { const h = this.hand[1], e = this.m(this.la[1]), d = this.st === 'hit' ? V(h.x * .8, .05, -1) : this.st === 'wind' ? V(h.x * .4, 1, .5) : this.open > 0 ? V(.2, -.75, -.6) : V(-.95, .5, -.12); this.sd = (this.sd || d.clone()).lerp(d, .35).normalize(); const s = this.m(this.sw); s.position.set(0, -.5, 0).applyQuaternion(e.quaternion).add(e.position); s.quaternion.setFromUnitVectors(UP, this.sd); } if (this.parts[this.ua[1]].gone && !this.parts[this.sw].gone) this.G.gore.sever(this.parts[this.sw], V(0, 6, 0), { stone: true }); }
+  act(T, H) { const o = this.n % 2; if (this.open > 0) { T.lean = .55; T.y = .84; H[1].set(.4, .55, -.3); H[0].set(-.2, .6, -.35); } else { H[1].set(.3, 1.12, -.5); H[0].set(-.12, 1.2, -.52); } this.md = null; if (this.st === 'wind' || this.st === 'hit') { const w = this.wd || (this.n ? .26 : .5), m = keyed(['diag', 'back', 'over'][this.n % 3], this.st === 'wind' ? smooth(Math.min(1, this.t / (w * .85))) : 1 + Math.min(1.6, this.t / .13)); this.wear(T, H, m, { lean: 1.3, twist: 1.2 }); this.md = (this.mdv ||= V()).copy(m.d); } this.snap = this.st === 'hit' ? 40 : 16; }
+  posed() { const to = this.m(this.torso), hd = this.m(this.head); for (const [i, r] of [[this.cr, hd], [this.pl, to]]) { const m = this.m(i); m.position.copy(r.position); m.rotation.copy(r.rotation); } if (!this.parts[this.sw].gone) { const h = this.hand[1], e = this.m(this.la[1]), d = this.md ? this.md.clone() : this.open > 0 ? V(.2, -.75, -.6) : V(-.95, .5, -.12); this.sd = (this.sd || d.clone()).lerp(d, this.md ? .6 : .35).normalize(); const s = this.m(this.sw); s.position.set(0, -.5, 0).applyQuaternion(e.quaternion).add(e.position); s.quaternion.setFromUnitVectors(UP, this.sd); } if (this.parts[this.ua[1]].gone && !this.parts[this.sw].gone) this.G.gore.sever(this.parts[this.sw], V(0, 6, 0), { stone: true }); }
 }
 export class Louse extends Enemy {
   constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Louse', hp: 9, speed: 8.5, dmg: 12, r: .6, h: .95, blood: .8, score: 70, vox: 'louse', scale: rr(.9, 1.15), ...o }); }

@@ -62,3 +62,5 @@ three.js (MIT). Grenze Gotisch and Barlow Condensed (SIL Open Font License 1.1).
 Windows shell: Electron 45.8.3 (MIT; LICENSE and LICENSES.chromium.html ship in the ZIP). Icon and version info written with resedit (MIT), a development tool only.
 
 Boss models: distance fields written for this game, meshed with scikit-image and finished in Blender 5.3 (run headless). No downloaded models.
+
+Human motion for the kings and paladins: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." Clips 02_07 (swordplay), 17_08 (heavyset person's walk), 80_49 (gorilla), cut, re-timed and refitted by `tools/blender/mocap.py`. CMU terms: may be copied, modified, redistributed and included in commercial products, not resold on its own. Read from the FBX conversion by RancidMilk / cgspeed (Hugging Face: gbionics/cmu-fbx). Another conversion (4TU, CC BY-NC) was rejected because it forbids commercial use.

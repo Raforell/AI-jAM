@@ -2,7 +2,7 @@
 import * as esbuild from 'esbuild'; import fs from 'fs'; import { execSync } from 'child_process';
 const dev = process.argv.includes('--dev'), zip = process.argv.includes('--zip'); fs.mkdirSync('dist/game', { recursive: true });
 const stub = '/tmp/claude-0/s/320383684667/scratchpad/audio_stub.js', noAudio = !fs.existsSync('src/audio.js') || process.argv.includes('--mute');
-const r = await esbuild.build({ entryPoints: ['src/main.js'], bundle: true, format: 'iife', target: 'es2022', outfile: 'dist/game/game.js', minify: !dev, loader: { '.mp3': 'binary', '.bin': 'binary', '.woff2': 'dataurl', '.css': 'text', '.webp': 'dataurl', '.jpg': 'dataurl' }, metafile: true, logLevel: 'error',
+const r = await esbuild.build({ entryPoints: ['src/main.js'], bundle: true, format: 'iife', target: 'es2022', outfile: 'dist/game/game.js', minify: !dev, loader: { '.mp3': 'binary', '.bin': 'binary', '.json': 'json', '.woff2': 'dataurl', '.css': 'text', '.webp': 'dataurl', '.jpg': 'dataurl' }, metafile: true, logLevel: 'error',
   plugins: noAudio ? [{ name: 'mute', setup(b) { b.onResolve({ filter: /audio\.js$/ }, () => ({ path: stub })); b.onResolve({ filter: /music\.js$/ }, () => ({ path: 'm', namespace: 'm' })); b.onLoad({ filter: /.*/, namespace: 'm' }, () => ({ contents: 'export const MUSIC={}' })); } }] : [] });
 fs.writeFileSync('dist/game/index.html', `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DYE KNIGHT</title></head><body><script src="game.js"></script></body></html>`);
 const mb = f => (fs.statSync(f).size / 1048576).toFixed(2) + ' MB'; console.log('game.js', mb('dist/game/game.js'), noAudio ? '(muted)' : '');

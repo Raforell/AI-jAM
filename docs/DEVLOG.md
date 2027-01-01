@@ -24,3 +24,9 @@
 - Arrival scene: the wall cracks and he comes through it.
 - Kings resculpted in Blender (`tools/blender/bosses.py`, run headless), planted feet and spring motion. GORGE's belly opens and he can roll; a wall or a column stuns him.
 - New cover, rendered in the game. The trailer still shows the old kings and has to be recorded again.
+
+## Jan 1, third feedback round
+- The slingshot is a place now: you leave the gate you emptied, walk to it with the next castle ahead, and he draws it with his back.
+- The hole in the wall shows the real outside (same sky, the castle you left). The pale card behind it is gone.
+- GORGE: longer arms, hands that slide around the belly; arm vertices inside the belly 0 to 5% on average, was visible in every idle.
+- WHITE DEATH, GORGE and the paladins use captured human motion, re-timed (slow wind-up, fast hit, heavy recovery) on top of springs and planted feet. Feet both in the air while walking: 76% in a first version, now 0%.
