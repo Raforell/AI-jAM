@@ -46,9 +46,9 @@ export class Gore {
       for (const e of list) { const pr = parts[e.i].parent; if (pr == null || !id.has(pr)) continue; const jt = parts[e.i].joint; if (!jt || (n.dot(jt) - w) * sg > -.06) root[find(id.get(e.i))] = find(id.get(pr)); }
       const grp = new Map(); list.forEach((e, k) => { const r = find(k); grp.has(r) ? grp.get(r).push(e.s) : grp.set(r, [e.s]); });
       for (const g of grp.values()) {
-        tv.copy(n).multiplyScalar(sg * rr(1.6, 3.4) * (o.force ?? 1)); tv.add(push).addScaledVector(V(rr(-1, 1), rr(.5, 2), rr(-1, 1)), .8);
-        if (sg * n.y > .3) tv.y += 2.5;
-        const b = this.spawn(merge(g), tv, V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).multiplyScalar(5).addScaledVector(tw.copy(n).cross(push).normalize(), sg * -3), { ...o, cap: cap[sd], capN: tr.copy(n).multiplyScalar(-sg) });
+        tv.copy(n).multiplyScalar(sg * rr(1.6, 3.4) * (o.force ?? 1)); tv.add(push).addScaledVector(V(rr(-1, 1), rr(.5, 2), rr(-1, 1)), .8 * (o.calm ?? 1));
+        if (sg * n.y > .3) tv.y += 2.5 * (o.calm ?? 1);
+        const b = this.spawn(merge(g), tv, V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).multiplyScalar(5 * (o.calm ?? 1)).addScaledVector(tw.copy(n).cross(push).normalize(), sg * -3 * (o.calm ?? 1)), { ...o, cap: cap[sd], capN: tr.copy(n).multiplyScalar(-sg) });
         if (b) out.push(b);
       }
     });

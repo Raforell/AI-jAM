@@ -34,12 +34,19 @@ export class Enemy {
   }
   loseLimb(p, c) { const G = this.G; G.snd('limb_off', { pos: p.joint }); G.blood.burst(p.joint, c.push.clone().add(V(0, .6, 0)), 30, 9, .6, .08); for (const q of this.parts) if (q.parent === this.parts.indexOf(p) && !q.gone) G.gore.sever(q, V(c.push.x * 6, 6, c.push.z * 6)); G.gore.sever(p, V(c.push.x * 6 + rr(-2, 2), rr(5, 9), c.push.z * 6 + rr(-2, 2))); G.style.add(40, 'AMPUTATION'); }
   die(c) {
-    if (this.dead) return; const G = this.G; this.dead = true; this.token(false); const o = G.gore.dismember(this.parts, c.n, c.at, V(c.push.x, 0, c.push.z).multiplyScalar(clamp(c.dmg * 2.4, 2, 9)).add(V(0, c.launch || rr(1, 3), 0)), {});
+    if (this.dead) return; const G = this.G; this.dead = true; this.token(false); if (this.boss) return this.bossDie(c); const o = G.gore.dismember(this.parts, c.n, c.at, V(c.push.x, 0, c.push.z).multiplyScalar(clamp(c.dmg * 2.4, 2, 9)).add(V(0, c.launch || rr(1, 3), 0)), {});
     const at = o.center ? V(...o.center) : c.at; const n = this.blood * G.player.s.bleed;
     G.blood.burst(at, c.n, 34 * n, 11, .55, .085); G.blood.burst(at, c.n.clone().negate(), 34 * n, 11, .55, .085); G.blood.burst(at, UP, 16 * n, 9, .5, .09);
     G.blood.puff(at, 3.2 * Math.sqrt(this.blood) * this.scale, c.ang, .17, 2.1); G.blood.puff(at, 2.3 * this.scale, undefined, .22);
     for (let i = 0; i < 3 * n; i++) G.blood.stamp(this.pos.x + rr(-.8, .8), this.pos.z + rr(-.8, .8), rr(2, 3.8) * Math.sqrt(this.blood), { wet: .8 }); const yaw = Math.atan2(c.push.z, c.push.x); G.blood.stamp(this.pos.x + c.push.x * 2, this.pos.z + c.push.z * 2, 5 * Math.sqrt(this.blood), { cell: 10 + Math.floor(rnd() * 6), rot: yaw, stretch: 1.4 });
     this.voice('die'); this.onDie?.(c); this.remove(); G.onKill(this, c);
+  }
+  // the money shot: a clean cut, halves slide along the plane, blood comes only after you have seen it
+  bossDie(c) {
+    const G = this.G, n = c.n.clone(); if (n.y < 0) n.negate(); if (n.y > .8) { n.y = .6; n.x += .5; } n.normalize(); const q = this.vol(c.at), at = q.p.clone(), dn = V(n.x, 0, n.z); if (dn.lengthSq() < .01) dn.set(1, 0, 0); dn.normalize();
+    const o = G.gore.dismember(this.parts, n, at, V(), { force: 0, calm: .12, bleed: 2.2 }); for (const b of o.bodies) { const up = n.dot(V().subVectors(b.mesh.position, at)) > 0; const v = n.y < .5 ? (up ? 5.2 : -5.2) : up ? 6 : -1.4; b.v.set(dn.x * v, n.y < .5 ? 1.6 : up ? 1.6 : .2, dn.z * v); b.w.set(dn.z, 0, -dn.x).multiplyScalar(n.y < .5 ? v * .16 : up ? 1.1 : -.3); } this.cutDir = dn.clone();
+    const s = V().crossVectors(n, UP).normalize(); for (let i = 0; i < 60; i++) { const u = rr(-1, 1) * q.r; G.blood.drop(at.x + s.x * u, at.y + rr(-.1, .1), at.z + s.z * u, n.x * rr(-2, 2) + s.x * u * 4, rr(-1, 4), n.z * rr(-2, 2) + s.z * u * 4, rr(.02, .06)); }
+    G.snd('slice_final', { pos: at }); G.snd('limb_off', { pos: at }); this.remove(); G.onKill(this, c);
   }
   voice(k) { this.G.snd(`${this.vox || 'husk'}_${k}`, { pos: this.pos, rate: this.pitch || 1 }); }
   remove() { this.dead = true; this.G.scene.remove(this.root); this.mat.dispose(); this.token(false); this.loop?.stop(.1); this.loop = null; }
@@ -48,7 +55,7 @@ export class Enemy {
   strike(range, arc, dmg, o) { const P = this.G.player, d = this.to(P.pos), L = d.length(); if (L > range + P.r || Math.abs(P.pos.y - this.pos.y) > (o?.vy || 2)) return null; const f = fwd(this.yaw, t1); if (L > .8 && (d.x * f.x + d.z * f.z) / L < arc) return null; return P.takeHit(dmg, this.center, this, o); }
   warn(y = 1.9, s = 1) { this.G.glint(this, y, s); }
   update(dt) {
-    const G = this.G, P = G.player; this.t += dt; this.cd -= dt; this.hitCd -= dt; this.flash = Math.max(0, this.flash - dt * 9); const u = this.mat.userData.u; u.uFlash.value = this.flash > .5 ? 1 : 0; u.uBlood.value = this.bl;
+    const G = this.G, P = G.player; this.t += dt; this.cd -= dt; this.hitCd -= dt; this.flash = Math.max(0, this.flash - dt * 9); const u = this.mat.userData.u; u.uFlash.value = this.flash > .5 ? (this.boss ? .3 : 1) : 0; u.uBlood.value = this.bl;
     if (this.st === 'spawn') { const k = clamp(this.t / (this.spawnT || .55), 0, 1); u.uDissolve.value = 1 - k; if (k >= 1) { u.uDissolve.value = 0; this.st = 'idle'; this.t = 0; } }
     else if (this.stag > 0) { this.stag -= dt; if (this.ground) this.move(dt, 0, 0, 0, 5); } else this.ai(dt, P, G);
     if (!this.fly) { this.vel.y -= 26 * dt; } this.pos.addScaledVector(this.vel, dt); G.world.collide(this.pos, this.r, this.h); const gy = G.world.ground(this.pos.x, this.pos.z, this.pos.y + .5); if (!this.fly) { if (this.pos.y <= gy) { if (!this.ground && this.vel.y < -9) G.snd('gib_land', { pos: this.pos, gain: .5 }); this.pos.y = gy; this.vel.y = 0; this.ground = true; } else this.ground = this.pos.y - gy < .05; }

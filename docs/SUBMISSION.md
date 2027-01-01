@@ -1,0 +1,29 @@
+# Submission kit (deadline: Jan 28, 11:59 PM Central = Jan 29, 02:59 Brasilia)
+Only the author can do these: sign in with Discord (account created before Dec 1, 2026), link itch.io, accept the terms, submit.
+
+**Title:** DYE KNIGHT
+**Genre:** Action / hack and slash
+**Estimated playtime:** 20 minutes (campaign), plus endless mode
+**Tags:** hack and slash, gore, medieval, fast-paced, 3D, roguelite, singleplayer
+
+## Description
+The world went pale. Fix that.
+You are a knight with a two-handed sword taller than you are. Cut monsters, corpses and marble columns at any angle: the blade splits them exactly where it passes. Blood paints the white floor and stays there. Slide through it to heal and soak your white cape. Spend the cape on a Crimson Wave, or fill it and go FULL RED.
+12 arenas, 3 bosses, 18 upgrades, 3 difficulties, a real ending, and endless mode after it.
+
+## Instructions and controls
+Runs in the browser. Unzip and open index.html, or play on the page. No install, no login. Keyboard and mouse or gamepad. Chrome or Edge on a Windows PC with any dedicated or recent integrated GPU; lower "Resolution" in Options if needed.
+WASD move / Mouse aim / LMB cut (flick the mouse to choose the angle) / hold LMB charged cleave / RMB throw the sword, RMB again fly to it, LMB call it back / Space jump and double jump / Shift dash / Ctrl or C slide, slam in the air / E Crimson Wave / Q or F FULL RED / P or Esc pause
+Start: pick a difficulty. End: defeat WHITE DEATH, the 12th arena.
+
+## Files
+- itch.io upload: `node tools/build.mjs --zip` -> dist/dye-knight.zip (one ZIP, about 10 MB; limit 512 MB). Kind of project: HTML. Nothing else uploaded.
+- Cover: media/cover_1920x1080.png / itch cover: media/itch_630x500.png / YouTube thumbnail: media/thumb_1280x720.jpg
+- Trailer: media/trailer.mp4 -> upload to YouTube. No links in its description.
+- AI disclosure: docs/AI_DISCLOSURE.md. Credits: docs/CREDITS.md. Proof of dates: git history, docs/DEVLOG.md.
+
+## Checklist
+- [ ] itch page created on or after Jan 1, 2027, free, public, single ZIP, not marked as demo
+- [ ] verification code from My entry pasted in the itch description
+- [ ] trailer under 60 s with 30+ s of unedited gameplay, no URL or QR anywhere
+- [ ] ZIP left untouched after submitting
