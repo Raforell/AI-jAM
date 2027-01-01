@@ -1,0 +1,39 @@
+// 3 acts x (3 arenas + boss). waves: list of {kind: count}; the next one drops when few are left.
+const ring = (n, r, o = {}) => Array.from({ length: n }, (_, i) => { const a = (i + (o.off || 0)) / n * 6.2832; return { x: Math.sin(a) * r, z: Math.cos(a) * r, h: o.h || 8.5, r: o.r || .62 }; });
+const grid = (xs, zs, o = {}) => xs.flatMap(x => zs.map(z => ({ x, z, h: o.h || 8.5, r: o.r || .62 })));
+export const ACTS = [{ name: 'THE WHITE CATHEDRAL', music: 'act1' }, { name: 'THE BONE FOUNDRY', music: 'act2' }, { name: 'PALE HEAVEN', music: 'act3' }];
+export const STAGES = [
+  { act: 0, name: 'FIRST BLOOD', theme: 'cathedral', lay: { r: 21, cols: ring(8, 14) }, open: { husk: 7 }, waves: [{ husk: 7 }, { husk: 8, wineskin: 1 }, { husk: 10, wineskin: 2 }] },
+  { act: 0, name: 'THE LONG NAVE', theme: 'cathedral', lay: { shape: 'rect', hx: 14, hz: 28, cols: grid([-8, 8], [-20, -10, 0, 10, 20]) }, open: { husk: 5, louse: 2 }, waves: [{ husk: 6, louse: 4 }, { husk: 7, wineskin: 2, louse: 3 }, { husk: 8, louse: 5, wineskin: 2 }, { louse: 8, husk: 5 }] },
+  { act: 0, name: 'CHOIR PRACTICE', theme: 'cathedral', lay: { r: 24, cols: ring(6, 16, { off: .5 }), boxes: [{ x: 0, z: 0, w: 8, d: 8, h: 1.6 }, { x: 0, z: 0, w: 4, d: 4, h: 3 }] }, open: { husk: 5, chorister: 2 }, waves: [{ husk: 7, chorister: 2 }, { louse: 5, chorister: 3, wineskin: 1 }, { husk: 9, chorister: 3, wineskin: 2 }] },
+  { act: 0, boss: 'gorge', name: 'GORGE', sub: 'THE PALE GLUTTON', theme: 'cathedral', lay: { r: 25, cols: ring(10, 19) } },
+  { act: 1, name: 'THE GRINDING FLOOR', theme: 'foundry', lay: { shape: 'rect', hx: 22, hz: 18, cols: grid([-12, 0, 12], [-9, 9], { r: .8 }), boxes: [{ x: -12, z: 0, w: 5, d: 5, h: 2.2 }, { x: 12, z: 0, w: 5, d: 5, h: 2.2 }] }, open: { husk: 6, doorman: 1 }, waves: [{ husk: 8, doorman: 1 }, { doorman: 2, louse: 6, husk: 3 }, { husk: 9, doorman: 2, chorister: 2 }, { doorman: 3, wineskin: 3, husk: 4 }] },
+  { act: 1, name: 'LEECH PIT', theme: 'foundry', lay: { r: 23, cols: ring(5, 13, { r: .9 }) }, open: { husk: 7, leech: 2 }, waves: [{ husk: 9, leech: 2, wineskin: 1 }, { wineskin: 4, leech: 3, husk: 5 }, { husk: 9, leech: 3, doorman: 1, chorister: 2 }] },
+  { act: 1, name: 'NO HANDS LEFT', theme: 'foundry', lay: { shape: 'rect', hx: 18, hz: 24, cols: grid([-10, 10], [-14, 0, 14], { r: .8 }), boxes: [{ x: 0, z: -12, w: 8, d: 4, h: 2.2 }, { x: 0, z: 12, w: 8, d: 4, h: 2.2 }] }, open: { paladin: 1, husk: 4 }, waves: [{ paladin: 1, husk: 7, chorister: 2 }, { paladin: 2, louse: 5 }, { doorman: 2, chorister: 3, husk: 7 }, { paladin: 2, husk: 7, wineskin: 2 }] },
+  { act: 1, boss: 'throat', name: 'THOUSAND-THROAT', sub: 'IT NEVER STOPPED SCREAMING', theme: 'foundry', lay: { r: 25, cols: ring(6, 15, { r: .9, h: 10 }) } },
+  { act: 2, name: 'THE CLEAN PLACE', theme: 'heaven', lay: { r: 25, cols: ring(12, 18) }, open: { husk: 12 }, waves: [{ husk: 14, wineskin: 2 }, { louse: 9, chorister: 4 }, { paladin: 2, husk: 10, leech: 2 }, { wineskin: 5, husk: 10 }] },
+  { act: 2, name: 'STAIRWAY TO MEAT', theme: 'heaven', lay: { shape: 'rect', hx: 20, hz: 26, cols: grid([-13, 13], [-18, -6, 6, 18]), boxes: [{ x: 0, z: 0, w: 12, d: 12, h: 1.4 }, { x: 0, z: 0, w: 8, d: 8, h: 2.7 }, { x: 0, z: 0, w: 4, d: 4, h: 4 }] }, open: { doorman: 2, husk: 6 }, waves: [{ doorman: 2, chorister: 4, husk: 7 }, { paladin: 2, louse: 7, leech: 2 }, { doorman: 3, wineskin: 4, husk: 8 }, { paladin: 3, chorister: 3, husk: 6 }] },
+  { act: 2, name: 'EVERYTHING AT ONCE', theme: 'heaven', lay: { r: 26, cols: ring(8, 17, { off: .5, r: .8 }) }, open: { husk: 12, paladin: 1 }, waves: [{ husk: 12, doorman: 2, louse: 5 }, { paladin: 3, wineskin: 4, chorister: 3 }, { leech: 4, husk: 14, doorman: 1 }, { paladin: 3, doorman: 2, chorister: 4, louse: 6, wineskin: 3 }] },
+  { act: 2, boss: 'white', name: 'WHITE DEATH', sub: 'IT HAS NEVER BLED', theme: 'heaven', lay: { r: 26, cols: ring(12, 20) } },
+];
+export const DIFFS = { squire: { name: 'SQUIRE', sub: 'New to swords', hp: .8, dmg: .5, tokens: 2 }, warrior: { name: 'WARRIOR', sub: 'The intended mess', hp: 1, dmg: 1, tokens: 3 }, butcher: { name: 'BUTCHER', sub: 'Everything wants you dead at once', hp: 1.25, dmg: 1.6, tokens: 6 } };
+export const DYES = [
+  { id: 'long', n: 'LONGER SWORD', d: 'It can always be longer. +18% reach.', f: s => s.reach += .18, max: 3 },
+  { id: 'heavy', n: 'HEAVIER SWORD', d: 'Cuts hit 30% harder.', f: s => s.dmg += .3, max: 3 },
+  { id: 'cape', n: 'THIRSTY CAPE', d: 'The cape soaks 45% faster.', f: s => s.soakMul += .45, max: 2 },
+  { id: 'veins', n: 'OPEN VEINS', d: 'Everything bleeds 60% more.', f: s => s.bleed += .6, max: 2 },
+  { id: 'dash', n: 'THIRD LUNG', d: 'One more dash.', f: s => s.dashes++, max: 2 },
+  { id: 'tide', n: 'RED TIDE', d: 'Crimson Wave throws two more blades.', f: s => s.waves += 2, max: 2 },
+  { id: 'cheap', n: 'WRUNG OUT', d: 'Crimson Wave costs a third less cape.', f: s => s.waveCost *= .67, max: 2 },
+  { id: 'boom', n: 'IT COMES BACK', d: 'The thrown sword returns on its own, slicing again.', f: s => s.throwBounce = 1, max: 1 },
+  { id: 'slam', n: 'METEOR', d: 'Slams are 40% bigger and meaner.', f: s => s.slamMul += .4, max: 2 },
+  { id: 'charge', n: 'WINDMILL', d: 'Charged cleave is ready 70% sooner.', f: s => s.chargeMul += .7, max: 1 },
+  { id: 'clang', n: 'CLANG', d: 'Wider parry window. Parries blast everyone near you.', f: s => { s.parryWin += .07; s.thorns++; }, max: 2 },
+  { id: 'red', n: 'DEEPER RED', d: 'FULL RED lasts 4 seconds longer.', f: s => s.redTime += 4, max: 2 },
+  { id: 'heal', n: 'DRINK DEEP', d: 'Blood heals 60% more.', f: s => s.healMul += .6, max: 2 },
+  { id: 'hp', n: 'MORE KNIGHT', d: '+40 max health, filled right now.', f: (s, p) => { s.maxHp += 40; p.hp = s.maxHp; }, max: 2 },
+  { id: 'air', n: 'SKY BUTCHER', d: 'Airborne cuts hit 70% harder.', f: s => s.airDmg += .7, max: 2 },
+  { id: 'chain', n: 'CORPSE POWDER', d: 'Cutting a corpse again makes it explode.', f: s => s.explode++, max: 2 },
+  { id: 'save', n: 'NOT DRY YET', d: 'The next killing blow triggers FULL RED instead.', f: s => s.lifesaver++, max: 1 },
+  { id: 'mag', n: 'MEAT MAGNET', d: 'Your swings lunge at targets much farther away.', f: s => s.magnet += .6, max: 1 },
+];

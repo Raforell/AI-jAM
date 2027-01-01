@@ -1,0 +1,21 @@
+import { Game, Sound } from './game.js';
+import { UI, OPT } from './ui.js';
+import { Input } from './input.js';
+import { MUSIC } from './music.js';
+import { seed } from './util.js';
+
+const canvas = document.createElement('canvas'); document.body.append(canvas);
+const ui = new UI(), input = new Input(canvas), G = new Game(canvas, ui, input); window.G = G; window.Sound = Sound;
+try { Sound.init(); for (const [k, v] of Object.entries(MUSIC)) Sound.music.register(k, v, {}); } catch (e) { console.warn('audio unavailable', e); }
+ui.apply(); let paused = false, last = 0;
+const menuScene = () => { G.state = 'menu'; seed(5); G.attract(); ui.title(); };
+ui.onLock = () => input.lock();
+ui.onStart = (d, o) => { Sound.unlock(); input.lock(); paused = false; ui.fade(1, .1, () => G.start(d, o)); };
+ui.onQuit = () => { paused = false; Sound.music.play('act1', { fade: .5 }); Sound.music.setIntensity(.3); menuScene(); };
+const resume = () => { paused = false; ui.hud(true); input.enabled = true; input.lock(); Sound.music.setIntensity(1); };
+const pause = () => { if (paused || G.state !== 'play' || G.player.dead) return; paused = true; input.enabled = false; Sound.music.setIntensity(.25); document.exitPointerLock?.(); ui.pause(resume, ui.onQuit); };
+input.onUnlock = () => { if (G.state === 'play' && !window.BOT) pause(); }; addEventListener('keydown', e => { if (e.code === 'KeyP' || e.code === 'Escape') paused ? 0 : pause(); });
+addEventListener('pointerdown', () => { Sound.unlock(); if (G.state === 'play' && !paused && !input.locked && !window.BOT) input.lock(); }); addEventListener('resize', () => G.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden && !window.BOT) pause(); });
+menuScene();
+const loop = (t) => { if (!window.MANUAL) requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; if (!paused) G.step(dt); G.draw(); };
+if (!window.MANUAL) requestAnimationFrame(loop);

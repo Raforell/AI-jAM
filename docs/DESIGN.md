@@ -6,6 +6,17 @@ The world has been bleached. Pale monsters drank every drop of red and hoard it 
 You are a knight with a two-handed sword taller than you are and a clean white cape.
 **Cut them open anywhere, at any angle. Paint the floor. Slide through it. Your cape drinks it. Cut harder.**
 
+## RULE ZERO: trailer and cover first
+Entries are picked by scrolling trailers and covers. Every decision is checked against:
+1. First 2 seconds of the trailer = the most absurd cut in the game. No logo, no fade-in.
+2. Reads with the sound OFF and at thumbnail size: white world, one red, one huge sword.
+3. The game itself opens the same way: the player is slicing something within 5 seconds of pressing start.
+4. Every mechanic must be explainable by one silent 3-second clip. If it isn't, cut it.
+
+## Tone: HELL YEAH
+Heavy metal album cover. Huge sword, huge monsters opened down the middle, humor of someone who mains a warrior.
+Nothing cute, nothing delicate. Voters are the jam community; a panel judges the finalists.
+
 ## The loop (everything feeds it)
 1. CUT: real-time mesh slicing. The blade's actual plane splits monsters, corpses and marble columns.
 2. SPILL: blood lands in a persistent floor map. Wet blood is fuel.
@@ -24,12 +35,12 @@ SPOTLESS, STAINED, MESSY, FILTHY, DRENCHED, DYED
 
 ## Bestiary (the Pale)
 Husk (fodder) / Chorister (flying, deflectable orbs) / Doorman (carries a door, hit it from behind, slam, or charged)
-Louse (leaper) / Wineskin (walking blood barrel, chain reaction) / Scrubber (mops up YOUR blood: priority target)
-Paladin (duelist elite). Bosses: The Laundress, The Cantor, The Immaculate.
+Louse (leaper) / Wineskin (walking blood barrel, chain reaction) / Leech (drinks YOUR blood off the floor and swells: pop it)
+Paladin (duelist elite). Bosses: GORGE the Pale Glutton, THOUSAND-THROAT, WHITE DEATH.
 
 ## Structure: 15+ min, clear start and end
 3 acts x (3 arenas + boss) = 12 stages, pick 1 of 3 Dyes (upgrades) after each. Ending + stats + grade.
-Endless mode after that. Difficulties: Delicate / Normal / Heavy Duty.
+Endless mode after that. Difficulties: Squire / Warrior / Butcher.
 
 ## Look
 Ink-and-paper. Everything is bone, ash and black ink hatching. Red is the only color, and the player puts it there.
