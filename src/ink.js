@@ -11,17 +11,20 @@ float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 float vn3(vec3 p){ return (vn(p.xy*1.0+p.z*1.7)+vn(p.yz+p.x*1.3)+vn(p.zx+p.y*1.9))/3.; }`;
 
-export const CUTAWAY = `uniform vec4 uHero; bool cutaway(vec3 p, float rad){ vec3 d=uHero.xyz-cameraPosition; float L=length(d); d/=L; vec3 q=p-cameraPosition; float t=dot(q,d); if(t>L-.75||uHero.w<.5) return false; float e=length(q-d*t); return e<rad*mix(.55,1.,t/L)*(1.+.18*(vn(q.xy*6.+q.z*3.)-.5)); }`;
+export const CUTAWAY = `uniform vec4 uHero; bool cutaway(vec3 p, float rad){ vec3 d=uHero.xyz-cameraPosition; float L=length(d); d/=L; vec3 q=p-cameraPosition; float t=dot(q,d); if(t>L-.75||uHero.w<.5) return false; float e=length(q-d*t),lim=rad*mix(.55,1.,t/L); if(e>lim*1.1) return false; return e<lim*(1.+.18*(vn(q.xy*6.+q.z*3.)-.5)); }`;
 // kind: 'static' reads the floor blood map; 'body' uses a per-object blood amount; 'cape' soaks from the hem up
 export function inkMaterial(kind = 'body', o = {}) {
   const m = new THREE.MeshLambertMaterial({ color: o.color ?? 0xffffff, vertexColors: true, side: o.side ?? THREE.FrontSide });
   const u = m.userData.u = { uBlood: { value: o.blood ?? 0 }, uGlow: { value: new THREE.Color(0) }, uFlash: { value: 0 }, uDissolve: { value: 0 }, uSoak: { value: 0 }, uSolid: { value: o.solid ? 1 : 0 }, uHs: { value: 1 } };
-  m.defines = { ['KIND_' + kind.toUpperCase()]: 1 };
-  m.customProgramCacheKey = () => 'ink-' + kind;
+  m.defines = { ['KIND_' + kind.toUpperCase()]: 1 }; if (o.inst) m.defines.KIND_INST = 1;
+  m.customProgramCacheKey = () => 'ink-' + kind + (o.inst ? '-i' : '');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, inkU, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute float meat; varying vec3 vWP, vLP, vWN; varying float vMeat;
+      #ifdef KIND_INST
+      attribute vec4 iA; attribute vec3 iG; varying vec4 vA; varying vec3 vG;
+      #endif
       #ifdef KIND_CAPE
       attribute vec2 cuv; varying vec2 vC;
       #endif`).replace('#include <project_vertex>', `#include <project_vertex>
@@ -30,6 +33,9 @@ export function inkMaterial(kind = 'body', o = {}) {
       w_=instanceMatrix*w_; n_=mat3(instanceMatrix)*n_;
       #endif
       vWP=(modelMatrix*w_).xyz; vWN=mat3(modelMatrix)*n_; vLP=transformed; vMeat=meat;
+      #ifdef KIND_INST
+      vA=iA; vG=iG;
+      #endif
       #ifdef KIND_CAPE
       vC=cuv;
       #endif`);
@@ -38,7 +44,17 @@ export function inkMaterial(kind = 'body', o = {}) {
       #ifdef KIND_CAPE
       varying vec2 vC;
       #endif
-      uniform sampler2D uBloodMap; uniform float uArena,uTime,uBlood,uFlash,uDissolve,uSoak,uHatch,uSolid,uHs,uJoint,uNight; uniform vec3 uSun,uInk,uRed,uGlow;
+      uniform sampler2D uBloodMap; uniform float uArena,uTime,uSoak,uHatch,uSolid,uJoint,uNight; uniform vec3 uSun,uInk,uRed;
+      #ifdef KIND_INST
+      varying vec4 vA; varying vec3 vG;
+      #define uBlood vA.x
+      #define uFlash vA.y
+      #define uDissolve vA.z
+      #define uHs vA.w
+      #define uGlow vG
+      #else
+      uniform float uBlood,uFlash,uDissolve,uHs; uniform vec3 uGlow;
+      #endif
       ${NOISE}
       ${CUTAWAY}
       float ln(vec2 p, vec2 d, float f, float w){ float x=dot(p,d)*f+vn(p*2.3)*.55; float s=abs(fract(x)*2.-1.); float a=fwidth(x)*2.; 
@@ -50,7 +66,7 @@ export function inkMaterial(kind = 'body', o = {}) {
       #ifndef KIND_CAPE
       if(uSolid<.5 && (vWN.y<.6||vWP.y>.4) && cutaway(vWP,1.1)) discard;
       #ifdef KIND_BODY
-      if(uSolid<.5 && uHero.w>.5 && distance(cameraPosition,vWP)<1.9+.5*vn3(vWP*3.)) discard;
+      if(uSolid<.5 && uHero.w>.5){ float nd=distance(cameraPosition,vWP); if(nd<2.4 && nd<1.9+.5*vn3(vWP*3.)) discard; }
       #endif
       #endif
       if(uDissolve>0. && vn3(vLP*7.)<uDissolve*1.15-.1) discard;`)
@@ -61,7 +77,7 @@ export function inkMaterial(kind = 'body', o = {}) {
       float red=0., wet=0.; vec3 rc=uRed; vec3 BN=N;
       #ifdef KIND_STATIC
       if(N.y>.55){
-        vec2 uv=vWP.xz/uArena+.5; vec2 px=vec2(1./2048.); vec4 b=texture2D(uBloodMap,uv);
+        vec2 uv=vWP.xz/uArena+.5; vec2 px=vec2(1./2048.); vec4 b=texture2D(uBloodMap,uv); if(b.r+b.g>.004){
         float nz=(vn(vWP.xz*9.)-.5)*.16;
         wet=smoothstep(.20,.34,b.r+nz*b.r); float st=smoothstep(.16,.34,b.g+nz);
         red=max(wet,st*.96);
@@ -69,13 +85,13 @@ export function inkMaterial(kind = 'body', o = {}) {
         float rip=vn(vWP.xz*3.+uTime*.25)-.5;
         BN=normalize(N+vec3(-gx,0.,-gy)*2.6*wet+vec3(rip,0.,vn(vWP.zx*3.4-uTime*.2)-.5)*.07*wet);
         float lo=vn(vWP.xz*.55+3.)*.65+vn(vWP.xz*1.9)*.35; float tone=mix(.74,1.,smoothstep(.47,.5,lo)); float rim=smoothstep(.2,.34,b.r)*(1.-smoothstep(.34,.6,b.r));
-        rc=mix(uRed*.4,uRed*(.78+.3*clamp(b.r,0.,1.))*tone*(1.-rim*.4),wet);
+        rc=mix(uRed*.4,uRed*(.78+.3*clamp(b.r,0.,1.))*tone*(1.-rim*.4),wet); }
       }
       #elif defined(KIND_CAPE)
       { float lv=uSoak*1.28-.1; float y=1.-vC.y; float e=(vn(vec2(vC.x*14.,vC.y*3.))-.5)*.34+(vn(vec2(vC.x*40.,vC.y*6.))-.5)*.1;
         red=smoothstep(-.015,.03,lv-y+e*(.35+uSoak)); wet=red*.8; rc=uRed*mix(.55,1.,smoothstep(0.,.35,lv-y+e)); }
       #else
-      { float k=vn3(vLP*5.5)*.65+vn3(vLP*17.)*.35; red=smoothstep(0.,.05,uBlood*1.02-k*1.05-.02); wet=red*.8; rc=uRed*(.55+.4*vn3(vLP*9.)); }
+      if(uBlood>.002){ float k=vn3(vLP*5.5)*.65+vn3(vLP*17.)*.35; red=smoothstep(0.,.05,uBlood*1.02-k*1.05-.02); wet=red*.8; rc=uRed*(.55+.4*vn3(vLP*9.)); }
       #endif
       if(vMeat>.5){ // cut faces: bone, muscle, fat
         float r=vMeat-1.; float f=vn3(vLP*26.); float g=vn3(vLP*60.);
@@ -123,8 +139,9 @@ export class Post {
     this.r = r; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.scene = new THREE.Scene();
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene.add(this.quad);
     const t = THREE.HalfFloatType;
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: t, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
-    this.b = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { type: t }));
+    const hdr = r.extensions.has('EXT_color_buffer_float') ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: t };
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { ...hdr, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
+    this.b = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { ...hdr, depthBuffer: false }));
     const mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });
     this.bright = mk(`varying vec2 vUv; uniform sampler2D t; void main(){ vec3 c=texture2D(t,vUv).rgb; float s=max(c.r-max(c.g,c.b)*1.3,0.); float w=max(max(c.r,max(c.g,c.b))-1.05,0.);
       gl_FragColor=vec4(c*(smoothstep(.45,.95,s)*.55+w),1.); }`, { t: { value: null } });

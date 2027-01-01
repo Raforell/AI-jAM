@@ -11,3 +11,9 @@
 - Trailer v1, 48.5 s, recorded from the real game played by the bot (invulnerable). The three boss kills start with the boss at low health.
 - Outside playtest by a fresh AI agent (docs/PLAYTEST.md, score 5.1). Everything in its list addressed except what only a human can judge (sound, mouse feel, real GPU).
 - Three castles with distinct silhouettes, slingshot flight between them (author's idea), 2 new enemies, 16 visible upgrades, readable camera, new cover rendered in the game.
+
+## Jan 1, performance and Windows build
+- First human report: heavy stutter with another game open. Measured cause: about 20 shaders compiled mid-fight (worst frame 732 ms in software GL). `Game.warm()` now compiles them all while loading: 0 born in play, worst frame about 125 ms.
+- Enemy parts are instanced (`batch.js`): about 400 draw calls down to about 240. Average cost per pixel did not change; a texture-based noise was slower and was dropped.
+- Automatic resolution steps in only when frames are late, and can be turned off. Internal resolution is capped near 1440p by default (slider goes above).
+- Windows shell in `desktop/`, packed by `tools/desktop.mjs`. Tested through its Linux twin; not yet run on Windows.

@@ -2,36 +2,35 @@
 import * as THREE from 'three';
 import { bufferGeo } from './geo.js';
 
-const side = () => ({ p: [], n: [], c: [], m: [] });
-const put = (o, v) => { o.p.push(v[0], v[1], v[2]); o.n.push(v[3], v[4], v[5]); o.c.push(v[6], v[7], v[8]); o.m.push(v[9]); };
-const mix = (a, b, t) => { const r = new Array(10); for (let i = 0; i < 10; i++) r[i] = a[i] + (b[i] - a[i]) * t; return r; };
+// growable flat buffers, reused between cuts: no garbage while slicing
+class Side {
+  constructor() { this.cap = 6000; this.n = 0; this.p = new Float32Array(this.cap * 3); this.N = new Float32Array(this.cap * 3); this.c = new Float32Array(this.cap * 3); this.m = new Float32Array(this.cap); }
+  room(k) { if (this.n + k <= this.cap) return; this.cap = Math.max(this.cap * 2, this.n + k); for (const [f, w] of [['p', 3], ['N', 3], ['c', 3], ['m', 1]]) { const a = new Float32Array(this.cap * w); a.set(this[f]); this[f] = a; } }
+  copy(s, v) { const i = this.n++ * 3, j = v * 3; this.p[i] = s.p[j]; this.p[i + 1] = s.p[j + 1]; this.p[i + 2] = s.p[j + 2]; this.N[i] = s.n[j]; this.N[i + 1] = s.n[j + 1]; this.N[i + 2] = s.n[j + 2]; this.c[i] = s.c[j]; this.c[i + 1] = s.c[j + 1]; this.c[i + 2] = s.c[j + 2]; this.m[this.n - 1] = s.m[v]; }
+  put(v) { const i = this.n++ * 3; for (let k = 0; k < 3; k++) { this.p[i + k] = v[k]; this.N[i + k] = v[3 + k]; this.c[i + k] = v[6 + k]; } this.m[this.n - 1] = v[9]; }
+  out() { const n = this.n; return { p: this.p.slice(0, n * 3), n: this.N.slice(0, n * 3), c: this.c.slice(0, n * 3), m: this.m.slice(0, n) }; }
+}
+const A = new Side(), B = new Side();
+const lerpV = (s, a, b, t) => { const r = new Array(10), i = a * 3, j = b * 3; for (let k = 0; k < 3; k++) { r[k] = s.p[i + k] + (s.p[j + k] - s.p[i + k]) * t; r[3 + k] = s.n[i + k] + (s.n[j + k] - s.n[i + k]) * t; r[6 + k] = s.c[i + k] + (s.c[j + k] - s.c[i + k]) * t; } r[9] = s.m[a] + (s.m[b] - s.m[a]) * t; return r; };
+const EMPTY = { p: new Float32Array(0), n: new Float32Array(0), c: new Float32Array(0), m: new Float32Array(0) };
 
 // arrays {p,n,c,m}; plane: unit normal (nx,ny,nz), offset w, dist = n.p - w. Returns {a,b,capArea,capCenter} (a: positive side)
 export function sliceArrays(src, nx, ny, nz, w, stone = false) {
-  const A = side(), B = side(), segs = [];
-  const { p, n, c, m } = src;
-  const tri = [null, null, null], d = [0, 0, 0];
-  for (let i = 0; i < m.length; i += 3) {
-    for (let k = 0; k < 3; k++) {
-      const j = (i + k) * 3;
-      let q = p[j] * nx + p[j + 1] * ny + p[j + 2] * nz - w;
-      if (q > -1e-5 && q < 1e-5) q = 1e-5;
-      d[k] = q;
-      tri[k] = [p[j], p[j + 1], p[j + 2], n[j], n[j + 1], n[j + 2], c[j], c[j + 1], c[j + 2], m[i + k]];
-    }
-    const pos = (d[0] > 0) + (d[1] > 0) + (d[2] > 0);
-    if (pos === 3) { put(A, tri[0]); put(A, tri[1]); put(A, tri[2]); continue; }
-    if (pos === 0) { put(B, tri[0]); put(B, tri[1]); put(B, tri[2]); continue; }
-    const lone = pos === 1 ? d.findIndex(x => x > 0) : d.findIndex(x => x < 0);
-    const a = tri[lone], b = tri[(lone + 1) % 3], e = tri[(lone + 2) % 3];
-    const ab = mix(a, b, d[lone] / (d[lone] - d[(lone + 1) % 3])), ae = mix(a, e, d[lone] / (d[lone] - d[(lone + 2) % 3]));
-    const L = pos === 1 ? A : B, R = pos === 1 ? B : A;
-    put(L, a); put(L, ab); put(L, ae);
-    put(R, ab); put(R, b); put(R, e); put(R, ab); put(R, e); put(R, ae);
-    segs.push([ab, ae]);
+  const p = src.p, n = src.m.length, dist = new Float32Array(n); let lo = 1e9, hi = -1e9;
+  for (let i = 0, j = 0; i < n; i++, j += 3) { let q = p[j] * nx + p[j + 1] * ny + p[j + 2] * nz - w; if (q > -1e-5 && q < 1e-5) q = 1e-5; dist[i] = q; if (q < lo) lo = q; if (q > hi) hi = q; }
+  if (lo > 0) return { a: src, b: EMPTY, capArea: 0, capCenter: [0, 0, 0] }; if (hi < 0) return { a: EMPTY, b: src, capArea: 0, capCenter: [0, 0, 0] }; // most parts are never touched
+  A.n = B.n = 0; A.room(n * 3); B.room(n * 3); const segs = [];
+  for (let i = 0; i < n; i += 3) {
+    const d0 = dist[i], d1 = dist[i + 1], d2 = dist[i + 2], pos = (d0 > 0) + (d1 > 0) + (d2 > 0);
+    if (pos === 3) { A.copy(src, i); A.copy(src, i + 1); A.copy(src, i + 2); continue; }
+    if (pos === 0) { B.copy(src, i); B.copy(src, i + 1); B.copy(src, i + 2); continue; }
+    const one = pos === 1, k = (d0 > 0) === one ? 0 : (d1 > 0) === one ? 1 : 2, a = i + k, b = i + (k + 1) % 3, e = i + (k + 2) % 3;
+    const ab = lerpV(src, a, b, dist[a] / (dist[a] - dist[b])), ae = lerpV(src, a, e, dist[a] / (dist[a] - dist[e])), L = one ? A : B, R = one ? B : A;
+    L.copy(src, a); L.put(ab); L.put(ae); R.put(ab); R.copy(src, b); R.copy(src, e); R.put(ab); R.copy(src, e); R.put(ae); segs.push([ab, ae]);
   }
   let capArea = 0; const cc = [0, 0, 0];
-  for (const loop of loops(segs)) {
+  const L2 = loops(segs); let need = 0; for (const l of L2) need += l.length * 3; A.room(need); B.room(need);
+  for (const loop of L2) {
     let x = 0, y = 0, z = 0, r = 0, g = 0, b = 0;
     for (const v of loop) { x += v[0]; y += v[1]; z += v[2]; r += v[6]; g += v[7]; b += v[8]; }
     const k = 1 / loop.length; x *= k; y *= k; z *= k; r *= k; g *= k; b *= k;
@@ -43,12 +42,12 @@ export function sliceArrays(src, nx, ny, nz, w, stone = false) {
       const ar = Math.abs(s) / 2; capArea += ar; cc[0] += x * ar; cc[1] += y * ar; cc[2] += z * ar;
       const [f, h] = s > 0 ? [u, v] : [v, u]; // (centre, f, h) winds toward +n
       const P = (q, sg, mm) => [q[0], q[1], q[2], nx * sg, ny * sg, nz * sg, r, g, b, mm], ctr = [x, y, z];
-      put(B, P(ctr, 1, mc)); put(B, P(f, 1, me)); put(B, P(h, 1, me));
-      put(A, P(ctr, -1, mc)); put(A, P(h, -1, me)); put(A, P(f, -1, me));
+      B.put(P(ctr, 1, mc)); B.put(P(f, 1, me)); B.put(P(h, 1, me));
+      A.put(P(ctr, -1, mc)); A.put(P(h, -1, me)); A.put(P(f, -1, me));
     }
   }
   if (capArea > 0) { cc[0] /= capArea; cc[1] /= capArea; cc[2] /= capArea; }
-  return { a: A, b: B, capArea, capCenter: cc };
+  return { a: A.out(), b: B.out(), capArea, capCenter: cc };
 }
 
 function loops(segs) {

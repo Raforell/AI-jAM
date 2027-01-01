@@ -22,7 +22,7 @@ export class Gore {
     const c = [0, 1, 2].map(k => (lo[k] + hi[k]) / 2), P = new Float32Array(p.length); for (let i = 0; i < p.length; i++) P[i] = p[i] - c[i % 3];
     const ext = [0, 1, 2].map(k => hi[k] - lo[k]), size = Math.hypot(...ext) / 2;
     if (size < .07) return null;
-    const pts = DIRS.map(d => { let b = -1e9, bi = 0; for (let i = 0; i < n; i++) { const s = P[i * 3] * d.x + P[i * 3 + 1] * d.y + P[i * 3 + 2] * d.z; if (s > b) { b = s; bi = i; } } return V(P[bi * 3], P[bi * 3 + 1], P[bi * 3 + 2]); });
+    const st = Math.max(1, Math.floor(n / 160)); const pts = DIRS.map(d => { let b = -1e9, bi = 0; for (let i = 0; i < n; i += st) { const s = P[i * 3] * d.x + P[i * 3 + 1] * d.y + P[i * 3 + 2] * d.z; if (s > b) { b = s; bi = i; } } return V(P[bi * 3], P[bi * 3 + 1], P[bi * 3 + 2]); });
     const seen = new Set(), sup = pts.filter(v => { const k = v.toArray().map(x => x.toFixed(2)).join(); if (seen.has(k)) return false; seen.add(k); return true; });
     const mesh = new THREE.Mesh(toGeometry({ p: P, n: arr.n, c: arr.c, m: arr.m }), o.stone ? this.stone : this.flesh);
     mesh.position.set(...c); mesh.castShadow = true; mesh.receiveShadow = true; this.scene.add(mesh);
@@ -91,7 +91,7 @@ export class Gore {
         if (deep > 0) {
           m.position.y += deep * .8; b.w.multiplyScalar(1 - Math.min(1, dt * 5)); b.v.x *= 1 - dt * 3; b.v.z *= 1 - dt * 3;
           if (imp > 3) { this.hooks.land?.(m.position, b, imp); if (!b.stone) this.blood.stamp(m.position.x, m.position.z, b.size * rr(1.6, 2.6), { wet: .6 }); }
-          if (b.v.lengthSq() < .35 && b.w.lengthSq() < .9) b.rest += dt; else b.rest = 0;
+          if (b.v.lengthSq() < .35 && b.w.lengthSq() < .9) b.rest += dt; else b.rest = 0; m.castShadow = b.rest < .5 || b.size > .8;
         }
       }
     }

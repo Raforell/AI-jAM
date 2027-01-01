@@ -1,0 +1,2 @@
+console.log(await page.evaluate(() => { try { G.warm(); return 'warm ok'; } catch (e) { return e.stack.split('\n').slice(0, 4).join('\n'); } }));
+console.log(await page.evaluate(() => JSON.stringify({ orbs: G.orbs.length, quakes: G.quakes.length, zones: G.zones.length, waves: G.waves.length, rings: G.shk.filter(q => q.m.visible).length, uncull: (() => { let n = 0, t = 0; G.scene.traverse(o => { if (o.isMesh) { t++; n += !o.frustumCulled; } }); return n + '/' + t; })() })));

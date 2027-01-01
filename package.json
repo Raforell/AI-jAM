@@ -28,5 +28,8 @@
     "@fontsource/pirata-one": "^6.0.0",
     "esbuild": "^0.28.2",
     "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "resedit": "^3.1.1"
   }
 }

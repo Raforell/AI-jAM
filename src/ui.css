@@ -30,3 +30,6 @@
 
 .cards svg{width:100%;height:25vh;margin-bottom:auto}.cards button:hover svg{filter:drop-shadow(0 0 0 #fff)}.cards button{justify-content:flex-start;height:44vh}.cards button:focus-visible{transform:translateY(-1.6vh) rotate(-1.2deg);color:#fff}button:focus-visible,input:focus-visible{outline:.5vh solid var(--r);outline-offset:.4vh}.cards b{font-size:5vh}.cards button:hover,.cards button:focus-visible{background:#ffe3e0;color:var(--k)}.cards button:hover em{color:var(--r)}
 .skip{position:absolute;right:4vh;bottom:4vh;width:6vh;height:6vh;border-radius:50%;opacity:0;background:conic-gradient(var(--r) var(--k),#0008 0);border:.5vh solid var(--p)}
+
+.fps{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);font:600 13px/1 ui-monospace,Consolas,monospace;color:#fff;background:#0b0b0dcc;padding:5px 8px;z-index:50;pointer-events:none;white-space:pre}.fps:empty{display:none}
+.warn.gl{bottom:auto;top:16px;right:16px;max-width:420px;background:#c8000f;color:#fff}

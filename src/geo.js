@@ -3,11 +3,11 @@ import * as THREE from 'three';
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color();
 
 export const bufferGeo = (pos, nor, col, meat) => {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
-  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
-  g.setAttribute('meat', new THREE.BufferAttribute(new Float32Array(meat), 1));
+  const g = new THREE.BufferGeometry(), F = a => a instanceof Float32Array ? a : new Float32Array(a);
+  g.setAttribute('position', new THREE.BufferAttribute(F(pos), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(F(nor), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(F(col), 3));
+  g.setAttribute('meat', new THREE.BufferAttribute(F(meat), 1));
   return g;
 };
 

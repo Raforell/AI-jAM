@@ -11,7 +11,8 @@ import { STAGES, ACTS, DIFFS, DYES } from './stages.js';
 import { bake, sliceArrays, toGeometry, merge } from './slice.js';
 import { Sound } from './audio.js';
 import { Geo } from './geo.js';
-import { Flight } from './flight.js';
+import { Flight, makeFire } from './flight.js';
+import { Batch } from './batch.js';
 
 const BLK = new THREE.Color(0, 0, 0), WHT = new THREE.Color(1, 1, 1);
 class Cam {
@@ -41,10 +42,10 @@ class Style {
 
 export class Game {
   constructor(canvas, ui, input) {
-    this.input = input; this.ui = ui; ui.G = this; this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.autoClear = true;
+    this.input = input; this.ui = ui; ui.G = this; this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); { const gl = this.r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); this.gpu = n.replace(/^ANGLE \([^,]*, ?/, '').replace(/ ?(\(0x|Direct3D|OpenGL|vs_|,).*$/i, ''); if (/swiftshader|llvmpipe/i.test(n)) this.gpu = 'software (no graphics card)'; } this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.autoClear = true;
     this.scene = new THREE.Scene(); this.post = new Post(this.r); this.world = new World(this.scene); this.blood = new Blood(this.r, this.scene, 64); this.cam = new Cam(this); this.time = 0; this.diff = DIFFS.warrior; this.act = 0;
     this.gore = new Gore(this.scene, this.blood, { land: (p, b, imp) => { this.snd(b.stone ? 'column_fall' : 'gib_land', { pos: p, gain: clamp(imp / 14, .12, b.heavy ? 1 : .6) }); if (b.heavy && imp > 3.5 && b.t < 5) { this.cam.kick(.4); this.shock(V(p.x, 0, p.z), Math.max(2.5, b.size * 1.1), 5, 6, false, null, 'CRUSHED'); b.heavy = false; } }, gib: (p) => this.snd('splat_big', { pos: p, gain: .5 }) });
-    this.enemies = []; this.zones = []; this.quakes = []; this.orbs = []; this.waves = []; this.tokens = new Set(); this.style = new Style(this); this.sparkL = []; this.stat = this.newStat(); this.glints = []; this.initFx(); this.player = new Player(this); this.ts = 1; this.nickB = .2; this.freezeT = 0; this.slowT = 0; this.slowV = 1; this.fl = 0; this.state = 'menu'; this.scale = 1; this.queue = []; this.taken = {}; this.wrung = 0; this.timers = []; this.resize();
+    this.batch = new Batch(this.scene); this.enemies = []; this.zones = []; this.quakes = []; this.orbs = []; this.waves = []; this.tokens = new Set(); this.style = new Style(this); this.sparkL = []; this.stat = this.newStat(); this.glints = []; this.initFx(); this.player = new Player(this); this.ts = 1; this.nickB = .2; this.freezeT = 0; this.slowT = 0; this.slowV = 1; this.fl = 0; this.state = 'menu'; this.scale = 1; this.queue = []; this.taken = {}; this.wrung = 0; this.timers = []; this.resize();
   }
   newStat() { return { swings: 0, kills: 0, parries: 0, taken: 0, drunk: 0, reslice: 0, time: 0, cols: 0, deaths: 0, cov: 0 }; }
   snd(n, o = {}) { const p = o.pos; Sound.play(n, p ? { ...o, pos: { x: p.x, y: p.y, z: p.z } } : o); } sndLoop(n, o = {}) { return Sound.loop(n, o); }
@@ -52,7 +53,9 @@ export class Game {
   freeze(t) { this.freezeT = Math.max(this.freezeT, t); }
   // hitstop for ordinary hits comes out of a budget, so a long mash never turns into stutter
   nick(t) { const k = clamp(this.nickB / .12, 0, 1); t *= k; if (t < .012) return; this.nickB -= t; this.freeze(t); } slowmo(v, t) { this.slowV = v; this.slowT = Math.max(this.slowT, t); } flash(v) { this.fl = Math.max(this.fl, v * (this.noFlash ? .25 : 1)); }
-  resize() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2) * this.scale; this.r.setPixelRatio(1); this.r.setSize(Math.round(w * d), Math.round(h * d), false); this.post.size(Math.round(w * d), Math.round(h * d)); this.cam.c.aspect = w / h; this.cam.c.updateProjectionMatrix(); }
+  lvl = 0; // 0: everything. 1: 2x edges, smaller shadow map. 2: no extra edge samples
+  tier(k) { if (k === this.lvl) return; this.lvl = k; this.post.rt.samples = [4, 2, 0][k]; this.post.rt.dispose(); const s = this.world.sun.shadow; s.mapSize.setScalar(k ? 1024 : 2048); s.map?.dispose(); s.map = null; }
+  resize() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(3.7e6 / (w * h))) * this.scale * (this.auto || 1); /* never more than about 1440p inside */ this.r.setPixelRatio(1); this.r.setSize(Math.round(w * d), Math.round(h * d), false); this.post.size(Math.round(w * d), Math.round(h * d)); this.cam.c.aspect = w / h; this.cam.c.updateProjectionMatrix(); }
 
   initFx() {
     const g = new THREE.BufferGeometry(); this.sp = new Float32Array(300 * 6); g.setAttribute('position', new THREE.BufferAttribute(this.sp, 3)); this.sparkM = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.3) })); this.sparkM.frustumCulled = false; this.scene.add(this.sparkM);
@@ -113,6 +116,14 @@ export class Game {
     if (!this.enemies.length && !this.queue.length && !this.pending && this.state === 'play' && !this.boss) { this.slowmo(.18, .9); this.cam.kick(.3); }
   }
 
+  // Compile every shader the game will ever use while the title is still loading. Otherwise each one is a stutter mid-fight.
+  warm() {
+    const S = this.scene, was = [], tmp = [], V3 = V(0, 1, 0), d = V(0, 0, -1); S.traverse(o => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); const P = this.player, n0 = this.enemies.length;
+    for (const k of ['husk', 'doorman']) this.spawn(k, V(0, 0, 3), true); this.orb(V3, d, 0, null); this.orb(V3, d, 0, null, true); this.quake(V3, 1, 2, 0); this.zone({ pos: V3, yaw: 0, dead: false }, 15, .31); this.spawnWave(V3, d, 0, 2, 0); const line = this.line(), fire = makeFire(S); const cord = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial()); cord.castShadow = true; tmp.push(line, ...fire, cord); S.add(cord); for (const f of fire) f.visible = true;
+    const geo = new Geo().box(1, 1, 1, 0xffffff).build(); for (const m of [this.gore.flesh, this.gore.stone, inkMaterial('static')]) { const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; S.add(q); tmp.push(q); } { const q = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); q.frustumCulled = false; S.add(q); tmp.push(q); }
+    this.gm.count = 1; this.gm.setColorAt(0, WHT); this.gm.setMatrixAt(0, new THREE.Matrix4()); this.blood.stamp(0, 0, .01); this.blood.dry(0, 0, .01, .01); this.draw(); this.shEven = false; this.draw();
+    this.keep = tmp.map(o => o.material); for (const o of tmp) { S.remove(o); o.geometry.dispose(); } for (const l of [this.orbs, this.quakes, this.zones, this.waves]) for (const q of l) this.keep.push(q.m.material); /* three deletes a shader when its last material dies */ for (const e of this.enemies.splice(n0)) e.remove(); for (const l of [this.orbs, this.quakes, this.zones, this.waves]) { for (const q of l) S.remove(q.m); l.length = 0; } for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } this.gm.count = 0; this.ring(V3, 1); for (const q of this.shk) q.m.visible = false; this.blood.clear();
+  }
   // ---------- run flow
   start(diff, o = {}) { this.noFlight(); this.mercy = 0; seed(o.seed ?? (Math.random() * 1e9)); this.diff = DIFFS[diff]; this.diffId = diff; this.endless = !!o.endless; this.taken = {}; this.stat = this.newStat(); this.style = new Style(this); this.player.reset(); this.round = 0; this.load(o.stage || 0, true); }
   load(i, first) {
@@ -166,7 +177,7 @@ export class Game {
     const low = this.state === 'play' && this.player.hp < 30 && !this.player.dead; if (low) this.beat ||= this.sndLoop('lowhp_loop', { gain: .9 }); else if (this.beat) { this.beat.stop(.3); this.beat = null; }
     const f = this.post.fin.uniforms, P = this.player; f.time.value = this.time + this.freezeT; f.hurt.value = damp(f.hurt.value, P.hurtT + (P.hp < 30 && this.state === 'play' ? .35 + .15 * Math.sin(this.time * 7) : 0), 14, rdt); f.red.value = damp(f.red.value, P.isRed ? 1 : 0, 6, rdt); this.fl = Math.max(0, this.fl - rdt * 5); f.flash.value = this.fl; f.slow.value = damp(f.slow.value, this.freezeT > 0 ? .3 : 1 - ts, 18, rdt); const sp = P.vel.length(); f.speed.value = damp(f.speed.value, P.yankT > 0 || P.slam ? 1 : clamp((sp - 16) / 12, 0, .8), 10, rdt);
   }
-  draw() { this.blood.flush(); this.post.render(this.scene, this.cam.c); }
+  draw() { this.batch.update(this.enemies); const sh = this.r.shadowMap; sh.autoUpdate = false; if (!this.lvl || !this.shEven || this.cam.cine) sh.needsUpdate = true; this.shEven = !this.shEven; this.blood.flush(); this.post.render(this.scene, this.cam.c); }
   updateFx(dt) {
     const A = this.sp; let n = 0; for (let i = this.sparkL.length - 1; i >= 0; i--) { const s = this.sparkL[i]; s.t -= dt; if (s.t < 0) { this.sparkL.splice(i, 1); continue; } s.vy -= 25 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; if (n < 300) { const k = n++ * 6; A[k] = s.x; A[k + 1] = s.y; A[k + 2] = s.z; A[k + 3] = s.x - s.vx * .035; A[k + 4] = s.y - s.vy * .035; A[k + 5] = s.z - s.vz * .035; } } this.sparkM.geometry.setDrawRange(0, n * 2); this.sparkM.geometry.attributes.position.needsUpdate = true;
     const M = new THREE.Matrix4(); let k = 0, s0 = 1; for (let i = this.glints.length - 1; i >= 0; i--) { const g = this.glints[i]; g.t += dt; if (g.t > .34 || g.e.dead) { this.glints.splice(i, 1); continue; } if (k < 24) { const u = g.t / .34, s = Math.sin(u * 3.14) * .85 * g.s; const near = clamp(g.e.pos.distanceTo(this.cam.c.position) / 7, .25, 1); s0 = s * near; M.compose(V(g.e.pos.x, g.e.pos.y + g.y * (g.e.scale || 1) * .8, g.e.pos.z).addScaledVector(V().subVectors(this.cam.c.position, g.e.pos).normalize(), .7), this.cam.c.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), u * 1.2)), V(s0, s0, s0)); this.gm.setColorAt(k, g.black ? BLK : WHT); this.gm.setMatrixAt(k++, M); } } this.gm.count = k; this.gm.instanceMatrix.needsUpdate = true; if (this.gm.instanceColor) this.gm.instanceColor.needsUpdate = true;

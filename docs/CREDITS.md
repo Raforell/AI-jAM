@@ -58,3 +58,5 @@ Concept art and alternative cover: generated on 2027-01-01 with Google Nano Bana
 
 ## Engine and fonts
 three.js (MIT). Grenze Gotisch and Barlow Condensed (SIL Open Font License 1.1).
+
+Windows shell: Electron 45.8.3 (MIT; LICENSE and LICENSES.chromium.html ship in the ZIP). Icon and version info written with resedit (MIT), a development tool only.

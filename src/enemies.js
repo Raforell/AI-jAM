@@ -12,7 +12,7 @@ const t1 = V(), t2 = V();
 export class Enemy {
   constructor(G, x, z, o) {
     Object.assign(this, { name: 'Pale', hp: 20, r: .5, h: 1.9, speed: 4, dmg: 12, mass: 1, score: 60, blood: 1, scale: 1, fly: false, rangeAtk: 1.9 }, o); this.maxHp = this.hp = this.hp * G.diff.hp * (this.boss ? 1 : this.name === 'a Husk' ? [1, 1.5, 2.2][G.act] : [1, 1.7, 2.7][G.act]); if (!this.boss) this.dmg *= [1, 1.3, 1.6][G.act] * (G.edge || 1); else this.maxHp = this.hp = this.hp / G.diff.hp * (G.diff.hp > 1 ? 1 + (G.diff.hp - 1) * .35 : G.diff.hp);
-    this.G = G; this.pos = V(x, 0, z); this.vel = V(); this.yaw = rnd() * 6.28; this.root = new THREE.Group(); this.root.scale.setScalar(this.scale); this.root.position.copy(this.pos); G.scene.add(this.root);
+    this.G = G; this.pos = V(x, 0, z); this.vel = V(); this.yaw = rnd() * 6.28; this.root = new THREE.Group(); this.root.scale.setScalar(this.scale); this.root.position.copy(this.pos); /* drawn by Batch */
     this.mat = inkMaterial('body'); this.mat.userData.u.uHs.value = this.scale; this.parts = []; this.st = 'spawn'; this.t = 0; this.ph = rnd() * 6; this.stag = 0; this.cd = rr(.1, .8); this.flash = 0; this.ground = true; this.dead = false; this.cutAt = 0; this.bl = 0; this.air = 0; this.strafe = rnd() < .5 ? -1 : 1; this.hitCd = 0; this.build(); this.mat.userData.u.uDissolve.value = 1;
   }
   part(g, parent = null, joint = null, o = {}) { const m = new THREE.Mesh(g, o.mat || this.mat); m.castShadow = m.receiveShadow = true; this.root.add(m); const p = { mesh: m, parent, jl: joint, joint: V(), sev: !!o.sev, iron: !!o.iron }; this.parts.push(p); return this.parts.length - 1; }
@@ -50,7 +50,7 @@ export class Enemy {
     G.snd('slice_final', { pos: at }); G.snd('limb_off', { pos: at }); this.remove(); G.onKill(this, c);
   }
   voice(k) { this.G.snd(`${this.vox || 'husk'}_${k}`, { pos: this.pos, rate: this.pitch || 1 }); }
-  remove() { this.dead = true; this.G.scene.remove(this.root); this.mat.dispose(); this.token(false); this.loop?.stop(.1); this.loop = null; }
+  remove() { this.dead = true;  this.token(false); this.loop?.stop(.1); this.loop = null; }
   move(dt, wx, wz, sp, acc = 8) { this.vel.x = damp(this.vel.x, wx * sp, acc, dt); this.vel.z = damp(this.vel.z, wz * sp, acc, dt); }
   face(x, z, k, dt) { this.yaw = dampAngle(this.yaw, yawOf(x, z), k, dt); }
   strike(range, arc, dmg, o) { const P = this.G.player, d = this.to(P.pos), L = d.length(); if (L > range + P.r || Math.abs(P.pos.y - this.pos.y) > (o?.vy || 2)) return null; const f = fwd(this.yaw, t1); if (L > .8 && (d.x * f.x + d.z * f.z) / L < arc) return null; return P.takeHit(dmg, this.center, this, o); }
