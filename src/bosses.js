@@ -17,7 +17,7 @@ const Boss = (Base) => class extends Base {
   token() { return true; }
   hurt(c) {
     if (this.dead) return; if (this.st === 'spawn') return; const G = this.G; let d = c.dmg * 10; if (this.stag > 0) d *= 1.6; this.hp -= d; this.flash = 1; this.bl = Math.min(.52, (1 - this.hp / this.maxHp) * .6); this.joints();
-    G.blood.burst(c.at, c.push, 34, 12, .7, .1); G.blood.puff(c.at, 3.4, c.ang, .15, 2.2); G.snd('boss_hit', { pos: c.at }); for (let i = 0; i < 2; i++) G.blood.stamp(c.at.x + rr(-1.5, 1.5), c.at.z + rr(-1.5, 1.5), rr(2, 4)); G.player.addSoak(.9);
+    G.blood.burst(c.at, c.push, 34, 12, .7, .1); G.blood.puff(c.at, 3.4, c.ang, .15, 2.2); G.snd('boss_hit', { pos: c.at }); for (let i = 0; i < 2; i++) G.blood.stamp(c.at.x + rr(-1.5, 1.5), c.at.z + rr(-1.5, 1.5), rr(2, 4)); G.player.addSoak(.55);
     if (this.hp <= 0) { if (c.src === 'shock' && !c.final) { this.hp = 1; return; } this.last?.(c); return this.die({ ...c, dmg: 4 }); }
     const k = this.hp / this.maxHp; while (this.cut < this.cuts.length && k < this.cuts[this.cut][0]) { const f = this.cuts[this.cut++][1]; f.call(this, c); G.freeze(.16); G.slowmo(.25, .6); G.cam.kick(.8); G.flash(.4); }
     if (this.phase === 1 && k < .5) { this.phase = 2; this.onPhase?.(); G.snd('boss_phase'); G.ui.banner(this.rage || 'IT BLEEDS', 1); G.cam.kick(.8); }
@@ -79,7 +79,7 @@ export class Throat extends Boss(Enemy) {
 
 // ---------- 3. WHITE DEATH: your reflection, twice the size, never stained
 export class WhiteDeath extends Boss(Human) {
-  constructor(G, x, z) { super(G, x, z, { name: 'WHITE DEATH', hp: 8200, r: 1.1, h: 4.6, speed: 7, dmg: 17, scale: 2.35, gk: 'z', bulk: 1.3, vox: 'husk' }); this.pitch = .5; this.rage = 'NOW IT BLEEDS'; this.cuts = [[.25, c => this.lop(this.ua[0], c)]]; this.cape = new Cape(G.scene); this.cape.scaleK = 2.35; }
+  constructor(G, x, z) { super(G, x, z, { name: 'WHITE DEATH', hp: 7000, r: 1.1, h: 4.6, speed: 7, dmg: 17, scale: 2.35, gk: 'z', bulk: 1.3, vox: 'husk' }); this.pitch = .5; this.rage = 'NOW IT BLEEDS'; this.cuts = [[.25, c => this.lop(this.ua[0], c)]]; this.cape = new Cape(G.scene); this.cape.scaleK = 2.35; }
   dress() {
     this.sm = inkMaterial('body'); this.swd = this.part(swordGeo(), this.la[1], null, { iron: true, mat: this.sm });
     this.pl = this.part(mk(g => { g.box(.66, .44, .42, 0xffffff, { p: [0, .42, 0], tx: 1.15 }); g.box(.05, .44, .06, GR, { p: [0, .42, -.23] }); for (let i = 0; i < 3; i++) g.box(.6 - i * .08, .05, .44, GR, { p: [0, .2 - i * .08, 0] }); for (const s of [-1, 1]) { g.ball(.23, 1, 0xffffff, { p: [s * .46, .6, 0] }); for (let i = 0; i < 3; i++) g.cone(.05, .42 - i * .08, 4, 0xffffff, { p: [s * (.5 + i * .09), .82 - i * .09, 0], r: [0, 0, -s * (.3 + i * .35)] }); } }), this.torso);

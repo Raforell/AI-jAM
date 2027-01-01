@@ -13,7 +13,7 @@ const menuScene = () => { G.state = 'menu'; seed(5); G.attract(); ui.title(); };
 ui.onLock = () => input.lock();
 ui.onStart = (d, o) => { Sound.unlock(); input.lock(); paused = false; ui.fade(1, .1, () => G.start(d, o)); };
 ui.onQuit = () => { paused = false; Sound.music.play('act1', { fade: .5 }); Sound.music.setIntensity(.3); menuScene(); };
-const resume = () => { paused = false; ui.hud(true); input.enabled = true; input.lock(); Sound.music.setIntensity(1); };
+const resume = () => { paused = false; if (G.flight) ui.scr.className = 'scr off'; else ui.hud(true); input.enabled = true; input.lock(); Sound.music.setIntensity(1); };
 const pause = () => { if (paused || G.state !== 'play' || G.player.dead) return; paused = true; input.enabled = false; Sound.music.setIntensity(.25); document.exitPointerLock?.(); ui.pause(resume, ui.onQuit); };
 input.onUnlock = () => { if (G.state === 'play' && !window.BOT) pause(); }; input.onMenu = k => { if (k === 'start') return paused ? resume() : pause(); if (paused || G.state !== 'play') ui.nav(k); };
 addEventListener('keydown', e => { if (!paused && G.state === 'play') return; const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' }[e.code]; if (k && ui.nav(k)) e.preventDefault(); });

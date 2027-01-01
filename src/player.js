@@ -64,7 +64,7 @@ export class Player {
   heal(v) { if (this.dead) return; this.hp = Math.min(this.s.maxHp, this.hp + v * this.s.healMul); }
   wave(free) {
     const G = this.G; if (!free) { if (this.soak < this.s.waveCost) { G.snd('ui_error', { gain: .5 }); G.ui.capeEmpty(); return; } this.soak -= this.s.waveCost; if (this.armed) this.startSwing('light', Math.PI + .15, { noFlick: true }); }
-    const d = G.aimDir(this.center), n = this.s.waves; for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * .3, q = d.clone().applyAxisAngle(UP, a); const S = this.sw; G.spawnWave(this.center, q, S ? S.phi : 0, free ? 2.6 : 4.2, free ? 2 : 3.5); }
+    const d = G.aimDir(this.center), n = this.s.waves, cast = { boss: 0 }; for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * .3, q = d.clone().applyAxisAngle(UP, a); const S = this.sw; G.spawnWave(this.center, q, S ? S.phi : 0, free ? 2.6 : 4.2, free ? 2 : 3.5, cast); }
     G.snd('wave_fire', { gain: free ? .5 : 1 }); if (!free) { G.cam.kick(.5); G.blood.burst(this.center, d, 40, 14, .5, .07); G.wrung++; }
   }
   fullRed() { const G = this.G; if (this.soak < 100 || this.isRed) { G.snd('ui_error', { gain: .5 }); G.ui.capeEmpty(); return; } this.red = this.s.redTime; this.heal(60); this.inv = 1; G.snd('fullred_start'); G.freeze(.12); G.slowmo(.25, .7); G.flash(.8); G.cam.kick(1); G.ui.banner('FULL RED', 1.2); G.shock(this.pos, 8, 3, 13); for (let i = 0; i < 90; i++) { const a = i / 90 * 6.283; G.blood.drop(this.pos.x, this.pos.y + 1, this.pos.z, Math.cos(a) * rr(6, 15), rr(2, 9), Math.sin(a) * rr(6, 15), rr(.05, .14)); } }
@@ -74,7 +74,7 @@ export class Player {
     const G = this.G; if (this.dead || this.inv > 0 || G.god) return null; const S = this.sw;
     if (!o.unblockable && S && S.parry && S.t < S.wind + this.s.parryWin) { this.parry(attacker, from); return 'parry'; }
     if (this.yankT > 0) return null;
-    dmg *= G.diff.dmg * (this.isRed ? .35 : 1); this.hp -= dmg; this.inv = .55; this.hurtT = 1; G.ui.hurtFrom(from); G.lastHit = attacker?.name || o.name || 'the Pale'; G.snd('hurt'); G.cam.kick(.55); G.freeze(.06); G.style.hurt(); G.stat.taken += dmg;
+    dmg *= (attacker?.boss || o.boss ? 1 + (G.diff.dmg - 1) * .45 : G.diff.dmg) * (this.isRed ? .35 : 1); this.hp -= dmg; this.inv = .55; this.hurtT = 1; G.ui.hurtFrom(from); G.lastHit = attacker?.name || o.name || 'the Pale'; G.snd('hurt'); G.cam.kick(.55); G.freeze(.06); G.style.hurt(); G.stat.taken += dmg;
     const d = V(this.pos.x - from.x, 0, this.pos.z - from.z).normalize(); this.vel.addScaledVector(d, o.knock ?? 7); G.blood.burst(this.center, d, 14, 6, .6, .05);
     if (this.hp <= 0) { if (this.s.lifesaver > 0) { this.s.lifesaver--; this.hp = 40; this.soak = 100; this.inv = 2; this.fullRed(); G.ui.banner('NOT DRY YET', 1.4); } else { this.hp = 0; this.dead = true; this.catchSword(true); G.onDeath(); } } return 'hit';
   }
@@ -122,7 +122,7 @@ export class Player {
       if (boost) { for (let i = 0; i < 2; i++) { const sd = rnd() < .5 ? -1 : 1, r = V(-this.sdir.z, 0, this.sdir.x); G.blood.drop(this.pos.x + r.x * sd * .3, this.pos.y + .1, this.pos.z + r.z * sd * .3, r.x * sd * rr(2, 6) + this.vel.x * .35, rr(1.5, 5), r.z * sd * rr(2, 6) + this.vel.z * .35, rr(.03, .09), rnd() < .25 ? 1 : 0); } }
       this.slideSnd ||= G.sndLoop('slide_loop', { gain: .1 }); this.slideSnd?.set({ gain: boost ? .8 : .25, rate: .7 + v / 30 });
       if (!I.held('slide') && this.slide > .22 || v < 7 || !this.ground || !ctl) { this.slide = 0; this.slideSnd?.stop(.12); this.slideSnd = null; }
-    } else if (this.ground) { const busy = this.sw && this.sw.t < this.sw.wind + this.sw.act; if (this.lunge <= 0) { const t = busy ? .45 : 1, acc = busy ? 7 : hv > spd * 1.15 ? 4.5 : 15; this.vel.x = damp(this.vel.x, wish.x * spd * mag * t, acc, dt); this.vel.z = damp(this.vel.z, wish.z * spd * mag * t, acc, dt); } }
+    } else if (this.ground) { const busy = this.sw && (this.sw.mill || this.sw.t < this.sw.wind + this.sw.act); if (this.lunge <= 0) { const t = this.sw?.mill ? .38 : busy ? .45 : 1, acc = busy ? 7 : hv > spd * 1.15 ? 4.5 : 15; this.vel.x = damp(this.vel.x, wish.x * spd * mag * t, acc, dt); this.vel.z = damp(this.vel.z, wish.z * spd * mag * t, acc, dt); } }
     else if (this.lunge <= 0) { const k = 4.2; if (mag) { const v = Math.max(spd, hv); this.vel.x = damp(this.vel.x, wish.x * v, k, dt); this.vel.z = damp(this.vel.z, wish.z * v, k, dt); } else { this.vel.x *= 1 - dt * .6; this.vel.z *= 1 - dt * .6; } }
     if (this.slideSnd && !this.slide) { this.slideSnd.stop(.12); this.slideSnd = null; }
     if (dead) { this.vel.x *= 1 - dt * 5; this.vel.z *= 1 - dt * 5; }
@@ -148,7 +148,7 @@ export class Player {
       const c = this.center.add(V(0, .12, 0)); this.buildArc(S, c); G.cutSweep(this, S, c, S.pth, S.th);
       if ((S.free || this.isRed && S.heavy) && !S.fired && aT > .45) { S.fired = true; this.wave(true); }
     }
-    if (S.kind === 'spin' && this.s.mill && S.power > .95 && S.done && G.input.held('atk') && this.armed && !this.slam) { this.startSwing('spin', this.ground ? Math.PI + .12 : Math.PI, { power: 1, noFlick: true }); this.sw.wind = .001; return; }
+    if (S.kind === 'spin' && this.s.mill && S.power > .95 && S.done && G.input.held('atk') && this.armed && !this.slam && (this.isRed || this.soak >= 9)) { if (!this.isRed) this.soak -= 9; this.startSwing('spin', this.ground ? Math.PI + .12 : Math.PI, { power: 1, noFlick: true }); this.sw.wind = .001; this.sw.mill = true; this.sw.reach *= .62; this.sw.dmg *= .45; return; }
     if (S.t > S.wind + S.act + S.rec) this.sw = null;
   }
   buildArc(S, c) { const a = S.arc, P = a.o.geometry.attributes.position.array, st = Math.max(S.a0, S.th - (S.kind === 'spin' ? 3.9 : 2.7)); for (let i = 0; i < a.n; i++) { const th = lerp(st, S.th, i / (a.n - 1)), x = Math.cos(th), y = Math.sin(th), r0 = S.reach * .36, r1 = S.reach * 1.02; for (let k = 0; k < 2; k++) { const r = k ? r1 : r0, j = (i * 2 + k) * 3; P[j] = c.x + (S.f.x * x + S.d.x * y) * r; P[j + 1] = c.y + (S.f.y * x + S.d.y * y) * r; P[j + 2] = c.z + (S.f.z * x + S.d.z * y) * r; } } a.o.geometry.attributes.position.needsUpdate = true; a.t = 0; a.o.material.uniforms.k.value = 0; }

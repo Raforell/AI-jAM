@@ -40,7 +40,7 @@ export class Flight {
     else { const u = (t - T.still) / (T.end - T.still), e = 1 - Math.pow(1 - u, 1.25); P.pos.set(0, 7.2 + Math.sin(clamp(u, 0, 1) * 2.5) * 62 * (1 - u * .25), 9 - e * (DIST - 20)); }
   }
   update(dt) {
-    const G = this.G, P = G.player, o = this.t; this.t += dt; const t = this.t; if (t > .5 && ['atk', 'jump', 'dash', 'throw', 'slide', 'wave', 'red'].some(k => G.input.hit(k))) return this.finish();
+    const G = this.G, P = G.player, o = this.t; this.t += dt; const t = this.t; const held = ['atk', 'jump', 'dash', 'throw', 'slide', 'wave', 'red'].some(k => G.input.held(k)); this.hold = held && t > .4 ? (this.hold || 0) + 1 / 60 : 0; G.ui.skip(this.hold / .8); if (this.hold > .8) return this.finish();
     const was = P.pos.clone(); this.pos(t); const flying = t > T.still; P.brace = flying ? 2 : 1; P.ground = true; P.face = P.yaw = 0; if (dt > 0) P.vel.subVectors(P.pos, was).multiplyScalar(1 / dt); const v = P.vel.clone();
     if (o < T.look && t >= T.look) { G.snd('charge_ready', { gain: .5 }); } this.creak -= dt; if (!flying && this.creak < 0) { this.creak = .42 - t * .07; G.snd('column_crack', { gain: .16 + t * .05, rate: .5 + t * .09 }); }
     if (o < T.still && flying) { G.freeze(.09); G.flash(1); G.cam.kick(1.1); G.snd('boss_slam'); G.snd('fullred_start'); G.snd('yank'); Sound.music.play(ACTS[this.act].music, { fade: .01 }); Sound.music.setIntensity(1); this.roar = G.sndLoop('slide_loop', { gain: .9, rate: .6 }); P.gore = .8; for (const f of this.fire) f.visible = true; }
@@ -58,5 +58,6 @@ export class Flight {
     else { const u = (t - T.fly) / (T.end - T.fly); c.position.set(p.x + 2.6, p.y + 2.6, p.z + 5.2); c.lookAt(0, p.y * (1 - u * .4) + 1, p.z - 40); c.fov = lerp(64, 96, u); sh(.03 + u * .1); } // and the wall arrives
     c.updateProjectionMatrix(); this.G.post.fin.uniforms.speed.value = t > T.still ? .85 : 0;
   }
-  finish() { if (this.over) return; this.over = true; const G = this.G; this.roar?.stop(.1); for (const f of this.fire) { G.scene.remove(f); f.material.dispose(); } G.player.brace = 0; G.cam.c.far = 220; G.player.k.root.rotation.set(0, 0, 0); G.flash(1); G.snd('column_fall'); G.input.end(); this.done(); }
+  cancel() { this.done = () => { }; this.finish(); this.G.cam.cine = null; this.G.cut = false; }
+  finish() { if (this.over) return; this.over = true; const G = this.G; G.ui.skip(0); this.roar?.stop(.1); for (const f of this.fire) { G.scene.remove(f); f.material.dispose(); } G.player.brace = 0; G.cam.c.far = 220; G.player.k.root.rotation.set(0, 0, 0); G.flash(1); G.snd('column_fall'); G.input.end(); this.done(); }
 }
