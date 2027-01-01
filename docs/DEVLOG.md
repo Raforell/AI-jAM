@@ -17,3 +17,10 @@
 - Enemy parts are instanced (`batch.js`): about 400 draw calls down to about 240. Average cost per pixel did not change; a texture-based noise was slower and was dropped.
 - Automatic resolution steps in only when frames are late, and can be turned off. Internal resolution is capped near 1440p by default (slider goes above).
 - Windows shell in `desktop/`, packed by `tools/desktop.mjs`. Tested through its Linux twin; not yet run on Windows.
+
+## Jan 1, after the first human playtest
+- "The screen shakes so much I can't see": shake no longer stacks. Masher test: time above 1 degree went from about 50% to 0.
+- "Every enemy is the same, spam wins": each special now has one rule (door, guard, seam, bomb, banner) and its own silhouette; light cuts bounce off iron. New enemy: the Casket. First meetings are introduced, and the dye screen shows the next room and what each dye is good against. Same three rooms, bots: masher 16 deaths, thinking bot 0.
+- Arrival scene: the wall cracks and he comes through it.
+- Kings resculpted in Blender (`tools/blender/bosses.py`, run headless), planted feet and spring motion. GORGE's belly opens and he can roll; a wall or a column stuns him.
+- New cover, rendered in the game. The trailer still shows the old kings and has to be recorded again.

@@ -49,6 +49,7 @@ export class Enemy {
   }
   // the money shot: a clean cut, halves slide along the plane, blood comes only after you have seen it
   bossDie(c) {
+    if (this.heavy) { this.yaw = Math.PI + .1; this.roll = 0; this.stag = 0; this.st = 'idle'; if (this.bl2) { this.op = .6; this.ov = 0; this.wide = 1; this.stag = .1; } this.root.position.copy(this.pos); this.root.rotation.set(0, this.yaw, 0); this.pose(.0001); this.root.updateMatrixWorld(true); } // he dies facing the camera
     const G = this.G, n = c.n.clone(); if (n.y < 0) n.negate(); if (n.y > .8) { n.y = .6; n.x += .5; } n.x = (n.x < 0 ? -1 : 1) * Math.hypot(n.x, n.z); n.z = 0; n.normalize(); const q = this.vol(c.at), at = q.p.clone(), dn = V(n.x, 0, n.z); if (dn.lengthSq() < .01) dn.set(1, 0, 0); dn.normalize();
     const o = G.gore.dismember(this.parts, n, at, V(), { force: 0, calm: .12, bleed: 2.2 }); for (const b of o.bodies) { const up = n.dot(V().subVectors(b.mesh.position, at)) > 0; const v = n.y < .5 ? (up ? 5.2 : -5.2) : up ? 6 : -1.4; b.v.set(dn.x * v, n.y < .5 ? 1.6 : up ? 1.6 : .2, dn.z * v); b.w.set(dn.z, 0, -dn.x).multiplyScalar(n.y < .5 ? v * .16 : up ? 1.1 : -.3); } this.cutDir = dn.clone();
     const s = V().crossVectors(n, UP).normalize(); for (let i = 0; i < 60; i++) { const u = rr(-1, 1) * q.r; G.blood.drop(at.x + s.x * u, at.y + rr(-.1, .1), at.z + s.z * u, n.x * rr(-2, 2) + s.x * u * 4, rr(-1, 4), n.z * rr(-2, 2) + s.z * u * 4, rr(.02, .06)); }
@@ -92,7 +93,7 @@ function humanGeo(k, b, [W, W2] = PALE) {
 }
 export class Human extends Enemy {
   build() {
-    const g = humanGeo(this.gk || 'a', this.bulk || 1, this.pal); this.hips = this.part(g.hips); this.torso = this.part(g.torso, this.hips); this.head = this.part(g.head, this.torso);
+    const g = this.skin?.() || humanGeo(this.gk || 'a', this.bulk || 1, this.pal); this.hips = this.part(g.hips); this.torso = this.part(g.torso, this.hips); this.head = this.part(g.head, this.torso);
     this.ua = [0, 1].map(() => this.part(g.ua, this.torso, null, { sev: true })); this.la = [0, 1].map(i => this.part(g.la, this.ua[i])); this.ul = [0, 1].map(() => this.part(g.ul, this.hips)); this.ll = [0, 1].map(i => this.part(g.ll, this.ul[i]));
     this.q = { y: .93, lean: .25, twist: 0, head: 0, sway: 0 }; this.hand = [V(-.35, .7, -.2), V(.35, .7, -.2)]; this.foot = [V(-.13, 0, 0), V(.13, 0, 0)]; this.dress?.();
   }
@@ -100,12 +101,31 @@ export class Human extends Enemy {
     const q = this.q, T = { y: .92, lean: .28, twist: 0, head: -.2, sway: 0 }, sp = Math.hypot(this.vel.x, this.vel.z), lx = (this.vel.x * Math.cos(this.yaw) - this.vel.z * Math.sin(this.yaw)) / (sp || 1), lz = (this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw)) / (sp || 1); this.ph += sp * dt * 1.5 / this.scale + dt * .6; const st = clamp(sp / 5, 0, 1) * .42, c = Math.cos(this.ph), s = Math.sin(this.ph);
     const F = [V(-.14 + lx * c * st, Math.max(0, -s) * .22 * clamp(sp / 3, 0, 1), lz * c * st), V(.14 - lx * c * st, Math.max(0, s) * .22 * clamp(sp / 3, 0, 1), -lz * c * st)];
     const H = [V(-.36, .78 + s * .05, -.28 - c * st * .6), V(.36, .78 - s * .05, -.28 + c * st * .6)]; T.sway = s * .07; if (!this.ground) { F[0].set(-.2, .2, .3); F[1].set(.2, .35, -.1); H[0].set(-.6, 1.5, .1); H[1].set(.6, 1.6, 0); T.lean = -.3; } if (this.stag > 0) { T.lean = -.4; T.head = .5; H[0].set(-.6, 1.2, .25); H[1].set(.6, 1.3, .2); }
-    this.act?.(T, H, F); const k = this.snap || 14; for (const i in T) q[i] = damp(q[i], T[i], k, dt); for (let i = 0; i < 2; i++) { this.hand[i].lerp(H[i], 1 - Math.exp(-k * 1.3 * dt)); this.foot[i].lerp(F[i], 1 - Math.exp(-25 * dt)); }
+    if (this.heavy) this.gait(dt, T, F, sp); this.act?.(T, H, F); const k = this.snap || 14; if (this.heavy) this.spring(dt, T, H, F, k); else { for (const i in T) q[i] = damp(q[i], T[i], k, dt); for (let i = 0; i < 2; i++) { this.hand[i].lerp(H[i], 1 - Math.exp(-k * 1.3 * dt)); this.foot[i].lerp(F[i], 1 - Math.exp(-25 * dt)); } }
     const hp = this.m(this.hips), to = this.m(this.torso), hd = this.m(this.head); hp.position.set(0, q.y, 0); hp.rotation.set(q.lean * .3, q.twist * .3, 0); to.position.set(0, q.y + .08, 0); to.rotation.set(-q.lean, q.twist, q.sway, 'YXZ'); to.updateMatrix(); hd.position.set(0, .7, -.05).applyMatrix4(to.matrix); hd.rotation.set(-q.head - q.lean * .3, q.twist * .4, q.sway * 2, 'YXZ');
     const p = V(); for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; limb(this.m(this.ul[i]), this.m(this.ll[i]), V(s * .11, q.y - .06, 0), V(this.foot[i].x, this.foot[i].y + .06, this.foot[i].z), .45, .44, p.set(s * .15, 0, -1)); limb(this.m(this.ua[i]), this.m(this.la[i]), V(s * .27 * (this.bulk || 1), .54, 0).applyMatrix4(to.matrix), this.hand[i], .42, .5, p.set(s, -.5, .7)); } this.posed?.(dt);
   }
 }
 
+// Kings have mass: everything overshoots and settles, and a foot stays where it was put until the body has left it behind.
+Object.assign(Human.prototype, {
+  spring(dt, T, H, F, k) {
+    const q = this.q, v = this.qv ||= {}, h = this.hv ||= [V(), V()], w = Math.min(36, k * 1.15), z = 2 * .58 * w, n = Math.max(1, Math.ceil(dt / .009)), d = dt / n; if (!dt) return;
+    for (let s = 0; s < n; s++) { for (const i in T) { v[i] = (v[i] || 0) + ((T[i] - q[i]) * w * w - (v[i] || 0) * z) * d; q[i] += v[i] * d; } for (let i = 0; i < 2; i++) for (const a of ['x', 'y', 'z']) { h[i][a] += ((H[i][a] - this.hand[i][a]) * w * w * 1.2 - h[i][a] * z) * d; this.hand[i][a] += h[i][a] * d; } }
+    for (let i = 0; i < 2; i++) this.foot[i].copy(F[i]); q.y = clamp(q.y, .45, 1.05);
+  },
+  gait(dt, T, F, sp) {
+    const S = this.scale, c = Math.cos(this.yaw), s = Math.sin(this.yaw), W = this.hipW || .17, G = this.G, t = this.ft ||= [-1, 1].map(k => ({ p: V(this.pos.x + c * k * W * S, 0, this.pos.z - s * k * W * S), a: V(), u: 1, k }));
+    const dur = clamp(.5 - sp * .03, .2, .5) * (this.stepK || 1), moving = t.some(f => f.u < 1); let lift = 0, lean = 0;
+    for (const f of t) {
+      const gx = this.pos.x + c * f.k * W * S + this.vel.x * dur * .62, gz = this.pos.z - s * f.k * W * S + this.vel.z * dur * .62, far = Math.hypot(gx - f.p.x, gz - f.p.z);
+      if (f.u >= 1 && this.ground && (!moving || far > S * .85) && far > S * (sp > 1 ? .2 : .1) && f.k !== this.lastF || far > S * 1.5) { if (far > S * 2.2) { f.p.set(gx, 0, gz); } f.a.copy(f.p); f.u = 0; this.lastF = f.k; }
+      if (f.u < 1) { f.u = Math.min(1, f.u + dt / dur); const e = smooth(f.u); f.p.x = lerp(f.a.x, gx, e); f.p.z = lerp(f.a.z, gz, e); f.h = Math.sin(f.u * 3.1416) * .24; lift += f.h; lean -= f.k * f.h; if (f.u >= 1) { f.h = 0; if (sp > .8) { G.snd('boss_step', { pos: this.pos, gain: clamp(sp / 5, .4, 1) }); this.onStep?.(f); } } }
+      const dx = (f.p.x - this.pos.x) / S, dz = (f.p.z - this.pos.z) / S, i = f.k > 0 ? 1 : 0; if (this.ground) F[i].set(dx * c - dz * s, f.h || 0, dx * s + dz * c);
+    }
+    if (t[0].u >= 1 && t[1].u >= 1 && sp < .5) this.lastF = 0; T.sway = lean * .55; T.y -= .05 - lift * .12; T.twist += lean * .5;
+  },
+});
 export class Husk extends Human {
   constructor(G, x, z, o = {}) { super(G, x, z, { name: 'a Husk', hp: 9, speed: rr(5.4, 7.6), dmg: 12, scale: rr(.96, 1.12), vox: 'husk', ...o }); this.pitch = rr(.85, 1.15); this.rush = rnd() < .4; }
   ai(dt, P, G) {

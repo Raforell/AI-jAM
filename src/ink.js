@@ -21,7 +21,7 @@ export function inkMaterial(kind = 'body', o = {}) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, inkU, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute float meat; varying vec3 vWP, vLP, vWN; varying float vMeat;
+      attribute float meat; varying vec3 vWP, vLP, vWN, vLN; varying float vMeat;
       #ifdef KIND_INST
       attribute vec4 iA; attribute vec3 iG; varying vec4 vA; varying vec3 vG;
       #endif
@@ -32,7 +32,7 @@ export function inkMaterial(kind = 'body', o = {}) {
       #ifdef USE_INSTANCING
       w_=instanceMatrix*w_; n_=mat3(instanceMatrix)*n_;
       #endif
-      vWP=(modelMatrix*w_).xyz; vWN=mat3(modelMatrix)*n_; vLP=transformed; vMeat=meat;
+      vWP=(modelMatrix*w_).xyz; vWN=mat3(modelMatrix)*n_; vLP=transformed; vLN=normal; vMeat=meat;
       #ifdef KIND_INST
       vA=iA; vG=iG;
       #endif
@@ -40,7 +40,7 @@ export function inkMaterial(kind = 'body', o = {}) {
       vC=cuv;
       #endif`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWP, vLP, vWN; varying float vMeat;
+      varying vec3 vLN; varying vec3 vWP, vLP, vWN; varying float vMeat;
       #ifdef KIND_CAPE
       varying vec2 vC;
       #endif
@@ -105,11 +105,11 @@ export function inkMaterial(kind = 'body', o = {}) {
       if(N.y>.9&&uJoint>.5){ vec2 q=vWP.xz/2.4; vec2 wb=vec2(vn(vWP.zx*1.7),vn(vWP.xz*1.7+9.))*.035; q+=wb; vec2 id=floor(q); float off=mod(id.y,2.)*.5; q.x+=off; id=floor(q); vec2 f=abs(fract(q)-.5); vec2 fw=fwidth(vWP.xz/2.4);
         vec2 j=smoothstep(vec2(.489)-fw*1.2,vec2(.494),f)*clamp(1.-fw*9.,0.,1.); float jl=max(j.x,j.y); base*=.93+.1*h21(id*3.1+7.); float cr=vn(vWP.xz*.9+id*5.); cr=smoothstep(.012,.0,abs(cr-.5))*step(.72,h21(id+3.)); base=mix(base,uInk,max(jl*.8,cr*.55*(1.-clamp(fw.x*20.,0.,1.)))*(1.-red*.6)); }
       #endif
-      vec3 an=abs(N); vec2 hp;
+      vec2 hp;
       #ifdef KIND_STATIC
-      vec3 P=vWP; float F=7.;
+      vec3 P=vWP, an=abs(N); float F=7.;
       #else
-      vec3 P=vLP*uHs; float F=26.;
+      vec3 P=vLP*uHs, an=abs(vLN); float F=26.; // lines lie on the part's own faces, or they turn to zebra when it bends
       #endif
       { float cd=distance(cameraPosition,vWP); F*=cd<1.6?4.:cd<4.2?2.:1.; }
       hp=an.y>an.x&&an.y>an.z?P.xz:(an.x>an.z?P.zy:P.xy);

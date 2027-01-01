@@ -60,3 +60,5 @@ Concept art and alternative cover: generated on 2027-01-01 with Google Nano Bana
 three.js (MIT). Grenze Gotisch and Barlow Condensed (SIL Open Font License 1.1).
 
 Windows shell: Electron 45.8.3 (MIT; LICENSE and LICENSES.chromium.html ship in the ZIP). Icon and version info written with resedit (MIT), a development tool only.
+
+Boss models: distance fields written for this game, meshed with scikit-image and finished in Blender 5.3 (run headless). No downloaded models.
