@@ -1,0 +1,12 @@
+{"takes_dir":"/tmp/claude-0/s/320383684667/scratchpad/tk","music":"assets/music/act1.mp3","music_from":12.557,"music_gain":0.62,"crf":20,
+"segs":[
+{"take":"gorge","a":0.86,"b":4.4,"cap":"!<b>DYE</b> KNIGHT","cap_at":1.7,"cap_len":1.75,"staged":1},
+{"take":"yard","a":0.25,"b":5.9,"cap":"CUT ANYTHING. ANYWHERE.","cap_at":1.7,"cap_len":3.2},
+{"take":"ribs","a":0.5,"b":7.3,"cap":"BLOOD IS FUEL","cap_at":0.4,"cap_len":3},
+{"take":"flight","a":1.3,"b":8.1,"staged":1},
+{"take":"bridge","a":0,"b":6.5,"cap":"THREE CASTLES. NO KING LEFT.","cap_at":0.4,"cap_len":3},
+{"take":"palm","a":0.3,"b":6.9},
+{"take":"ruin","a":0.3,"b":7.2,"cap":"THE SWORD GETS LONGER","cap_at":0.4,"cap_len":3},
+{"take":"throat","a":1.6,"b":5.1,"staged":1},
+{"take":"white","a":0.1,"b":4.1,"staged":1}],
+"end":{"img":"media/cover_1920x1080.png","secs":2.6}}
