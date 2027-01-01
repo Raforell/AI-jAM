@@ -120,3 +120,55 @@ Checked and clean: 9 arenas at 24 headings with 5 ways to leave them (nobody got
 4. **Week 2: balance pass** with `tools/qa/mat.sh`: no lazy style should clear a boss on warrior.
 5. **Week 3: trailer v3 and cover v3** from real human play, with one near-death moment and a visible giant sword. Test both on people for five seconds and ask what the game is about.
 6. Then stop adding. Freeze three days before the deadline and only fix bugs.
+
+# Round 3 (commit b5b8d1f, verify and rescore)
+Same limits as above: bots, software GL, no audio, few seeds. "std" = the upgrades a player would have by that stage.
+
+## 1. The 10 round-2 problems
+| # | Problem | Now | Evidence |
+|---|---|---|---|
+| 1 | WINDMILL plays alone | **Partly** | LMB held and nothing else now dies 6 times at the last boss. It still clears stage 2 (12 damage) and stage 11 (106). Holding LMB and walking still beats WHITE DEATH on warrior on 4 of 4 seeds, but barely: HP falls to 1-9% |
+| 2 | RED TIDE deletes bosses | **Partly** | Kill times doubled: GORGE 21 -> 46 s, Thousand-Throat 22 -> 41, WHITE DEATH 29 -> 59, BUTCHER 31 -> 64. Still no deaths. RED TIDE is no longer the cause, see section 4 |
+| 3 | Quit in flight breaks the next run | **Fixed** | `quitflight.mjs`, real clicks: clean title, then stage 1 |
+| 4 | Mashers skip the flight | **Fixed** | `live4.mjs`: mashing through it shows 7.88 of 7.9 s, and mashing no longer picks a dye |
+| 5 | Difficulty rises only at bosses | **Mostly fixed** | Careful bot, warrior, arena damage per castle: 132, 212, 239 (second seed 80, 126, 137). On BUTCHER the last boss cost 3 deaths and a win on one seed; 5 deaths and no win in 330 s on the other |
+| 6 | Dark castle hides the knight | **Partly** | He looks brighter in stills, but the pixel test barely moved: 69% -> 71% visible in stage 7, under 40% visible in 19% of samples (was 22%). Stage 5: 69% and 20% |
+| 7 | Red sheet at peaks | **Partly** | Same moments compared (`$Q/b6b.png`, `$Q/b6c.png`): smaller drops, lens gore gone. The palm and bridge trailer shots are still mostly red floor |
+| 8 | Rank insults you in boss fights | **Partly** | SPOTLESS or STAINED for 51%, 36% and 53% of the three fights (was 67, 74, 96) |
+| 9 | Endless does not threaten | **Fixed, check the curve** | Base stats: 8 deaths in round 13, 1 in round 25, 10 in round 34. It kills now, but not in order. Not tested with upgrades |
+| 10 | HUD on after pausing the flight | **Fixed** | `resume()` now leaves the HUD off during a flight (read in code) |
+
+Also seen: LAST PRAYERS is now a real crypt with its own outline. GORGE's hall is the last old room. The dead-player soft lock stays fixed.
+
+## 2. Scores
+| Criterion | R1 | R2 | R3 | What holds it down |
+|---|---|---|---|---|
+| Fun and gameplay 40% | 5 | 6 | 6.5 | You can still face-tank the last boss without defending once |
+| Originality 20% | 6 | 6.5 | 6.5 | Nothing new in the rules. Arenas differ in looks, not in how you play them |
+| Polish 15% | 4 | 6 | 7 | No known soft lock. Never run by a human on a real GPU, and the 20 minute claim is still unproven |
+| Audiovisual 15% | 6 | 7 | 7 | Crypt helps. Castle 2 is still hard to read. Audio not judged |
+| Replayability 10% | 4 | 5 | 5.5 | Endless has teeth now. One plan still wins every boss |
+| **Weighted** | **5.1** | **6.15** | **6.55** | |
+
+## 3. Cover and trailer
+**Cover: W. Ship it.** The huge bloody sword is finally there, it reads at 160 px, and it does not look like an AI image. Weak spot: two crossguards close together make the hilt confusing, and the chest is still plain.
+
+**Trailer v3: W, better than v2.** The Gorge split now arrives almost at once (a tiny-boss frame and a flash take about 0.25 s). The new long-sword shot in front of the black sun (35.8-39.0 s) is clear and funny, and explains the upgrade in one look. The repeated Thousand-Throat pose is gone.
+Still weak: 22.7-35.8 s (bridge, then palm) is 13 s of mostly red floor with a tiny knight. HP never goes below 91% of maximum, so nobody looks in danger. Unstaged clips add up to 31.7 s, so the 30 s rule is met by under 2 s.
+
+## 4. Top 3 remaining problems
+**1. [hurts] [design] Healing outruns the last boss.** Mash LMB, press E when it lights up, tap C now and then, never dodge or block. With std upgrades and no special dye, this beats WHITE DEATH with no deaths and HP never under 69% on warrior (2 seeds). With RED TIDE it holds on BUTCHER too, HP never under 51%. The careful bot that dodges and blocks died 5 times on one of those warrior seeds.
+- Cause, MEASURED by removing one piece at a time (`node tools/qa/facetank.mjs warrior 7`, and `butcher 21`): it takes 492 damage and heals 491. On BUTCHER it takes 717 and heals 717. Without healing, or without the wave, it dies 4 times.
+- Smallest fix: cap healing from blood in boss fights (for example 12 HP per slide, then a 2 s wait), or let blood spilled by a boss heal at a third. Then retest the careful bot, which may need the boss a little softer.
+
+**2. [hurts] [design] Castle 2 is still hard to read.** In one sample out of five the knight is under 40% visible (stages 5 and 7). A brighter rim was not enough: put a lighter floor or fog behind him, or dim the blood around his feet.
+
+**3. [hurts] [unknown] No human has played it.** Every number here comes from bots. Ctrl+W, mouse feel, sound, frame rate and real run length are all unchecked. Five strangers on real PCs will find more than a fourth round from me.
+
+---
+## After round 3 (lead)
+- Blood heals from a small tank (12 in boss fights, slow refill). Mash + wave + slide no longer survives WHITE DEATH (3-4 deaths on warrior and butcher).
+- NOT DRY YET is given back on retry. Each death in a boss fight leaves the king 12% weaker, up to three times.
+- Boss orbs and shockwaves now use the boss damage scaling; SQUIRE bosses use the full easy scaling.
+- Castle 2: lighter floor and wider cutaway. Without the cape upgrade the knight is 89% visible in stage 7: what hid him was his own bigger cape, now smaller.
+- Not rescored. Next judge: humans.

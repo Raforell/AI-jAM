@@ -11,7 +11,7 @@ const t1 = V(), t2 = V();
 
 export class Enemy {
   constructor(G, x, z, o) {
-    Object.assign(this, { name: 'Pale', hp: 20, r: .5, h: 1.9, speed: 4, dmg: 12, mass: 1, score: 60, blood: 1, scale: 1, fly: false, rangeAtk: 1.9 }, o); this.maxHp = this.hp = this.hp * G.diff.hp * (this.boss ? 1 : this.name === 'a Husk' ? [1, 1.5, 2.2][G.act] : [1, 1.7, 2.7][G.act]); if (!this.boss) this.dmg *= [1, 1.3, 1.6][G.act] * (G.edge || 1); else this.maxHp = this.hp = this.hp / G.diff.hp * (1 + (G.diff.hp - 1) * .35);
+    Object.assign(this, { name: 'Pale', hp: 20, r: .5, h: 1.9, speed: 4, dmg: 12, mass: 1, score: 60, blood: 1, scale: 1, fly: false, rangeAtk: 1.9 }, o); this.maxHp = this.hp = this.hp * G.diff.hp * (this.boss ? 1 : this.name === 'a Husk' ? [1, 1.5, 2.2][G.act] : [1, 1.7, 2.7][G.act]); if (!this.boss) this.dmg *= [1, 1.3, 1.6][G.act] * (G.edge || 1); else this.maxHp = this.hp = this.hp / G.diff.hp * (G.diff.hp > 1 ? 1 + (G.diff.hp - 1) * .35 : G.diff.hp);
     this.G = G; this.pos = V(x, 0, z); this.vel = V(); this.yaw = rnd() * 6.28; this.root = new THREE.Group(); this.root.scale.setScalar(this.scale); this.root.position.copy(this.pos); G.scene.add(this.root);
     this.mat = inkMaterial('body'); this.mat.userData.u.uHs.value = this.scale; this.parts = []; this.st = 'spawn'; this.t = 0; this.ph = rnd() * 6; this.stag = 0; this.cd = rr(.1, .8); this.flash = 0; this.ground = true; this.dead = false; this.cutAt = 0; this.bl = 0; this.air = 0; this.strafe = rnd() < .5 ? -1 : 1; this.hitCd = 0; this.build(); this.mat.userData.u.uDissolve.value = 1;
   }

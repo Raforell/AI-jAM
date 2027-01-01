@@ -48,7 +48,7 @@ export function inkMaterial(kind = 'body', o = {}) {
       { float e=vC.y+(vn(vec2(vC.x*26.,1.))-.5)*.11+(vn(vec2(vC.x*9.,4.))-.5)*.14; if(e>1.02) discard; }
       #endif
       #ifndef KIND_CAPE
-      if(uSolid<.5 && (vWN.y<.6||vWP.y>.4) && cutaway(vWP,.85)) discard;
+      if(uSolid<.5 && (vWN.y<.6||vWP.y>.4) && cutaway(vWP,1.1)) discard;
       #ifdef KIND_BODY
       if(uSolid<.5 && uHero.w>.5 && distance(cameraPosition,vWP)<1.9+.5*vn3(vWP*3.)) discard;
       #endif

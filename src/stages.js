@@ -28,7 +28,7 @@ export const DYES = [
   { id: 'step', n: 'BLOODSTEP', d: 'Your dash cuts everything it passes through.', f: s => s.step = 1, max: 1 },
   { id: 'scythe', n: 'LEG DAY', d: 'Sliding takes their legs off.', f: s => s.scythe = 1, max: 1 },
   { id: 'chain', n: 'CORPSE POWDER', d: 'Cut a corpse again and it explodes.', f: s => s.explode++, max: 2 },
-  { id: 'cape', n: 'KING-SIZE CAPE', d: 'A bigger cape drinks a wider path, twice as fast.', f: s => { s.soakMul += 1; s.capeK += .28; s.drink += .5; }, max: 1 },
+  { id: 'cape', n: 'KING-SIZE CAPE', d: 'A bigger cape drinks a wider path, twice as fast.', f: s => { s.soakMul += 1; s.capeK += .15; s.drink += .5; }, max: 1 },
   { id: 'tide', n: 'RED TIDE', d: 'Crimson Wave becomes three.', f: s => s.waves += 2, max: 1 },
   { id: 'clang', n: 'CLANG', d: 'A clean block blows everyone off their feet.', f: s => { s.parryWin += .05; s.thorns += 2; }, max: 1 },
   { id: 'red', n: 'DEEPER RED', d: 'In FULL RED, every kill buys more time.', f: s => { s.redTime += 2; s.redKill = .45; }, max: 1 },

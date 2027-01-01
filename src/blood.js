@@ -48,7 +48,7 @@ export class Blood {
     this.add = mk(THREE.AddEquation); this.sub = mk(THREE.ReverseSubtractEquation); this.cam = new THREE.Camera();
     // --- droplets
     const dg = new THREE.IcosahedronGeometry(1, 1); this.dm = new THREE.InstancedMesh(dg, new THREE.ShaderMaterial({
-      uniforms: inkU, vertexShader: `varying vec3 n; varying vec3 w; uniform vec4 uHero; void main(){ vec4 c0=instanceMatrix*vec4(0.,0.,0.,1.); float nr=smoothstep(1.2,8.5,distance(c0.xyz,cameraPosition)); { vec3 d=uHero.xyz-cameraPosition; float L=length(d); d/=L; vec3 q=c0.xyz-cameraPosition; float t=dot(q,d); nr*=uHero.w<.5||t>L-.3?1.:smoothstep(.25,.9,length(q-d*t)); } vec4 p=instanceMatrix*vec4(position*mix(.12,1.,nr),1.); w=p.xyz; n=normalize(mat3(instanceMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*p; }`,
+      uniforms: inkU, vertexShader: `varying vec3 n; varying vec3 w; uniform vec4 uHero; void main(){ vec4 c0=instanceMatrix*vec4(0.,0.,0.,1.); float nr=smoothstep(1.2,8.5,distance(c0.xyz,cameraPosition)); { vec3 d=uHero.xyz-cameraPosition; float L=length(d); d/=L; vec3 q=c0.xyz-cameraPosition; float t=dot(q,d); nr*=uHero.w<.5||t>L-.3?1.:smoothstep(.55,1.25,length(q-d*t)); } vec4 p=instanceMatrix*vec4(position*mix(.12,1.,nr),1.); w=p.xyz; n=normalize(mat3(instanceMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*p; }`,
       fragmentShader: `varying vec3 n; varying vec3 w; uniform vec3 uRed,uSun; void main(){ vec3 v=normalize(cameraPosition-w); float s=pow(max(dot(n,normalize(uSun+v)),0.),24.); gl_FragColor=vec4(uRed*(.55+.55*max(dot(n,uSun),0.))+step(.45,s)*vec3(.9,.7,.7),1.); }` }), MAXD);
     this.dm.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.dm.frustumCulled = false; this.dm.count = 0; scene.add(this.dm);
     this.d = []; this.pool = [];
@@ -57,7 +57,7 @@ export class Blood {
       const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
       for (const k of ['a', 'b']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4)); g.instanceCount = 0;
       const m = new THREE.ShaderMaterial({ uniforms: { t: { value: this.atlas }, ...inkU }, side: THREE.DoubleSide, transparent: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: body,
-        fragmentShader: `varying vec2 vUv; varying float vK; varying float vE; varying vec3 vP; uniform sampler2D t; uniform vec3 uRed; ${cellUV} ${NOISE} ${CUTAWAY} void main(){ if(cutaway(vP,1.05)) discard; float k=texture2D(t,cell(vK,vUv)).r; if(k<max(.4,vE)) discard; gl_FragColor=vec4(uRed*(.62+.3*k),1.); }` });
+        fragmentShader: `varying vec2 vUv; varying float vK; varying float vE; varying vec3 vP; uniform sampler2D t; uniform vec3 uRed; ${cellUV} ${NOISE} ${CUTAWAY} void main(){ if(cutaway(vP,1.35)) discard; float k=texture2D(t,cell(vK,vUv)).r; if(k<max(.4,vE)) discard; gl_FragColor=vec4(uRed*(.62+.3*k),1.); }` });
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; scene.add(mesh); return { g, mesh };
     };
     this.wall = quad(MAXW, `${QV} varying float vE; varying vec3 vP; void main(){ vUv=position.xy+.5; vK=b.w; vE=0.; vec3 n=vec3(b.x,0.,b.y); vec3 r=vec3(n.z,0.,-n.x); vec3 p=a.xyz+n*.03+(r*position.x+vec3(0.,1.,0.)*position.y)*a.w; vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`); this.wi = 0;
