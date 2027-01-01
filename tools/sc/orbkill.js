@@ -1,0 +1,2 @@
+// regression: boss killed by a deflected orb, with quakes and other orbs alive
+const r = await page.evaluate(() => { const o = []; for (const st of [3, 7, 11]) { G.god = true; G.start('warrior', { seed: 2, stage: st }); adv(3); const B = G.boss; B.hp = 5; const c = B.center; for (let i = 0; i < 6; i++) G.orb(c.clone().setX(c.x + 9 + i), c.clone().set(-20, 0, 0), 5, B); G.quake(G.player.pos, 10, 20, 5); G.deflect(G.orbs[0], G.player); adv(8); o.push([st, B.dead, G.orbs.length, G.quakes.length, G.state]); } return o; }); console.log(JSON.stringify(r));
