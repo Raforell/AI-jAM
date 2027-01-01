@@ -1,0 +1,1 @@
+await page.evaluate(a => { G.god = true; G.start('warrior', { seed: 3, stage: a - 1 }); G.next(a); G.flight.walk = false; G.flight.t = 99; }, +(process.env.NEXT || 4)); await run(2.9); await snap(); await run(1.5); await ev(() => { G.cam.yaw = Math.PI; G.cam.pitch = .08; G.enemies.forEach(e => e.ai = () => { }); }); await run(.3); await snap();

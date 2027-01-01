@@ -50,11 +50,11 @@ def gorge():
         if L: SW.append((a, d, L))
     emit('g_torso', s, 1500)
     for q, nm in ((-1, 'g_bl'), (1, 'g_br')):  # the belly is two doors of meat with rib teeth down the middle
-        s = Sculpt((-.85, -.65, -1.0), (.85, .85, .5), .018); s.add(s.ell((0, .08, -.14), (.72, .62, .66)), W); s.add(s.ell((0, -.2, -.22), (.62, .36, .58)), W, .12); s.add(s.ell((q * .5, .05, .05), (.26, .36, .36)), W, .1); s.bump(.014 * np.sin(s.y * 24 + 1) * (np.abs(s.x) > .22))
+        s = Sculpt((-.85, -.65, -1.0), (.85, .85, .5), .018); s.add(s.ell((0, .08, -.2), (.65, .62, .66)), W); s.add(s.ell((0, -.2, -.26), (.58, .36, .58)), W, .12); s.add(s.ell((q * .38, .0, .0), (.25, .34, .34)), W, .1); s.bump(.014 * np.sin(s.y * 24 + 1) * (np.abs(s.x) > .22))
         y = (s.y - .04) / .56; w = .15 * np.clip(1 - y * y, 0, 1); inner = s.ell((0, .05, -.2), (.5, .46, .5)); s.sub(inner, DR, .03); s.sub(np.maximum(np.abs(s.x) - w, s.z + .1), RD, .05)
         s.sub(q * s.x + .004, None, .001)
         for i in range(11):  # teeth grow from the lip, and cross
-            yy = -.42 + i * .094; yn = (yy - .04) / .56; wx = .15 * max(0, 1 - yn * yn); zz = -.14 - .66 * np.sqrt(max(.02, 1 - ((yy - .02) / .66) ** 2)); s.add(s.cone((q * (wx + .03), yy + q * .022, zz + .035), (-q * 1, .1 * np.sin(i * 3), -.22), .042, .17 + .07 * ((i * 5) % 3)), BN, .008)
+            yy = -.42 + i * .094; yn = (yy - .04) / .56; wx = .15 * max(0, 1 - yn * yn); zz = -.2 - .66 * np.sqrt(max(.02, 1 - ((yy - .02) / .66) ** 2)); s.add(s.cone((q * (wx + .03), yy + q * .022, zz + .035), (-q * 1, .1 * np.sin(i * 3), -.22), .042, .17 + .07 * ((i * 5) % 3)), BN, .008)
         emit(nm, s, 1500)
     s = Sculpt((-.62, -.6, -.85), (.62, .7, .35), .0185); s.add(s.ell((0, .06, -.2), (.5, .5, .5)), DR); s.bump(.016 * np.sin(np.arctan2(s.y - .06, s.x) * 9)); s.sub(s.ell((0, .08, -.72), (.3, .36, .42)), BK, .05)
     for R, zz, n, L in ((.33, -.6, 15, .24), (.24, -.42, 11, .2)):
@@ -72,8 +72,8 @@ def gorge():
     s = Sculpt((-.3, -.62, -.45), (.3, .2, .3), .013); s.add(s.cap((0, 0, 0), (0, -.34, 0), .17, .135), W); s.add(s.ell((0, -.44, -.08), (.19, .1, .26)), W, .07); s.sub(s.y + .505, W2, .004)
     for i in range(4): x = (i - 1.5) * .085; s.add(s.ell((x, -.465, -.31 + abs(x) * .3), (.05, .045, .07)), W, .015); s.add(s.cone((x, -.455, -.36 + abs(x) * .3), (0, -.1, -1), .026, .07), BK, .005)
     emit('g_ll', s, 620)
-    s = Sculpt((-.62, -.5, -.6), (.62, .3, .55), .0165); s.add(s.ell((0, 0, .02), (.5, .27, .42)), W); r = np.hypot(s.x / 1.15, s.z - .02); s.add(np.maximum(np.abs(r - .43) - .045, np.abs(s.y + .03 + .1 * (s.z < 0) * np.abs(s.x)) - .06), IR, .01)
-    for i in range(7): a = (i / 6 - .5) * 2.5; x, z = np.sin(a) * .5, -np.cos(a) * .43; s.add(s.ell((x, -.16, z), (.075, .085, .07)), BN, .008); [s.sub(s.ell((x + e * .028 * np.cos(a), -.155, z - .06 * np.cos(a) + e * .028 * np.sin(a)), (.018, .02, .03)), BK, .004) for e in (-1, 1)]
+    s = Sculpt((-.62, -.5, -.6), (.62, .3, .55), .0165); s.add(s.ell((0, 0, .02), (.5, .27, .42)), W); r = np.hypot(s.x / 1.15, s.z - .02); s.add(np.maximum(np.abs(r - .43) - .045, np.maximum(np.abs(s.y + .03) - .06, -s.z - .12)), IR, .01)
+    for i in range(6): a = (1 if i % 2 else -1) * (1.25 + .42 * (i // 2)); x, z = np.sin(a) * .5, -np.cos(a) * .43; s.add(s.ell((x, -.16, z), (.075, .085, .07)), BN, .008); [s.sub(s.ell((x + e * .028 * np.cos(a), -.155, z - .06 * np.cos(a) + e * .028 * np.sin(a)), (.018, .02, .03)), BK, .004) for e in (-1, 1)]
     for i in range(9): a = (i / 8 - .5) * 1.5; s.add(s.box((np.sin(a) * .42, -.32, -np.cos(a) * .34), (.05, .15, .018), .008, ry=-a), W2, .006)
     emit('g_hips', s, 1100)
 

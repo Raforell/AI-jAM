@@ -190,6 +190,8 @@ export class Player {
       if (Math.floor(ol / Math.PI) !== Math.floor(this.ph / Math.PI)) { G.snd(this.onWet > .2 ? 'footstep_wet' : 'footstep', { gain: .35 }); if (this.onWet > .2) { G.blood.burst(this.pos, UP, 4, 3, 1, .04); this.trackT = 8; } else if (this.trackT > 0) { this.trackT--; const r = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); G.blood.stamp(this.pos.x + r.x * .14 * (this.trackT % 2 ? 1 : -1), this.pos.z + r.z * .14 * (this.trackT % 2 ? 1 : -1), .5, { wet: .1, stain: .5, cell: -1, stretch: 1.6, rot: -this.yaw + 1.57 }); } }
     } else { const b = Math.sin(G.time * 2); T.y += b * .008; T.lean = .05; T.twist = -.12; }
     if (this.brace) { T = { y: .93, lean: this.brace > 1 ? .5 : .02, side: 0, twist: 0, headYaw: 0, headPitch: this.brace > 1 ? -.35 : 0 }; F = this.brace > 1 ? [V(-.12, .0, .42), V(.13, .1, .3)] : [V(-.2, 0, .06), V(.2, 0, -.06)]; FP = this.brace > 1 ? [.9, .7] : [0, 0]; rate = 9; }
+    if (this.brace === 3) { // back against the strap, heels first
+      T = { y: .8, lean: -.34, side: 0, twist: 0, headYaw: 0, headPitch: -.3 }; F = [0, 1].map(i => { const a = ((this.pull || 0) + i * .5) % 1, x = i ? .2 : -.2; if (a < .62) { FP[i] = -.15; return V(x, 0, lerp(.16, -.62, a / .62)); } const u = (a - .62) / .38; FP[i] = .3; return V(x, Math.sin(u * 3.14) * .17, lerp(-.62, .16, u)); }); rate = 26; }
     if (this.aura) { T = { y: .93, lean: -.06, side: 0, twist: .1, headYaw: 0, headPitch: -.12 }; F = [V(-.24, 0, .12), V(.26, 0, -.16)]; FP = [0, 0]; }
     if (this.kneel) { T = { y: .52, lean: .42, side: 0, twist: .12, headYaw: 0, headPitch: .35 }; F = [V(-.2, 0, .5), V(.22, 0, -.3)]; FP = [.8, 0]; rate = 40; }
     if (this.landT > 0) T.y -= this.landT * 1.4;
@@ -202,7 +204,7 @@ export class Player {
     } else if (this.charge >= 0) { const c = this.charge, sh = Math.sin(G.time * 70) * .012 * c; gr.set(.34 + sh, 1.0 + sh, .12); dr.set(.55, .1, .85).normalize(); ed.set(0, 1, 0); T.twist = -.95; T.lean = .22; T.y = .74; if (!run) F = [V(-.26, 0, -.42), V(.24, 0, .38)]; sr = 18; }
     else if (this.slam) { gr.set(0, .95, -.42); dr.set(0, -1, -.12).normalize(); sr = 40; } else if (this.slide) { gr.set(.34, .78, .02); dr.set(.62, .12, .78).normalize(); ed.set(0, 1, 0); } else if (this.yankT > 0) { }
     else if (run && hv > 4) { const bob = Math.sin(this.ph * 2) * .02; gr.set(.34, .88 + bob, .1); dr.set(.34, -.17 + bob, .92).normalize(); ed.set(0, 1, 0); } else if (!this.ground) { gr.set(.3, 1.05, .0); dr.set(.55, .35, .75).normalize(); }
-    if (this.brace) { gr.set(.42, this.brace > 1 ? 1.12 : 1.05, .02); dr.set(.28, this.brace > 1 ? -.05 : -.43, this.brace > 1 ? .95 : .86).normalize(); ed.set(0, 1, 0); sr = 9; }
+    if (this.brace) { gr.set(.42, this.brace === 2 ? 1.12 : 1.05, .02); dr.set(.28, this.brace === 2 ? -.05 : -.43, this.brace === 2 ? .95 : .86).normalize(); ed.set(0, 1, 0); sr = 9; }
     if (this.aura) { gr.set(.37, 1.1, -.2); dr.set(.7, -.5, -.36).normalize(); ed.set(0, .5, 1); sr = 60; }
     if (this.kneel) { gr.set(.3, .98, -.42); dr.set(.03, -1, -.1).normalize(); ed.set(0, 0, 1); sr = 60; }
     for (const q in T) p[q] = damp(p[q], T[q], rate, dt); for (let i = 0; i < 2; i++) { k.feet[i].lerp(F[i], 1 - Math.exp(-(run ? 40 : rate) * dt)); k.footPitch[i] = damp(k.footPitch[i], FP[i], rate, dt); }
