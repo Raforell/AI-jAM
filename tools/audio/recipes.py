@@ -60,22 +60,23 @@ def f(r, i):
 def slice_core(r, i, big=1.0):
     """Edge contact (0-3 ms) -> steel zip -> slap + thump -> gristle. Returned in layers so each cut can rebalance."""
     return dict(tick=click(r, 1.3, 5200), zip=zip_(r, .075 * big, r.uniform(10500, 13000), r.uniform(1900, 2600), .8, .8), steel=mix([(shing(r, pick([2, 3, 6, 4, 8, 5], i), r.uniform(.78, .9), 3000, .16), 0, 0), (decay(blade(i + 1, r.uniform(.8, .95), hp=2200, dur=.4), .28), -3, 0)]),
-        slap=towel(pick(FLESHHI, i), rate=r.uniform(.95, 1.1), hp=160, dur=.16), slab=HP(hitn(pick((12, 11, 18, 14, 16, 10), i)), 60)[:n_(.2)], thump=body(r, 210, 52, .17 * big))
+        slap=towel(pick(FLESHHI, i), rate=r.uniform(.95, 1.1), hp=160, dur=.16), slab=HP(hitn(pick((12, 11, 18, 14, 16, 10), i)), 60)[:n_(.2)], thump=body(r, 215, 54, .15 * big, .014, 2),
+        chop=decay(BP(noise(r, .09), 520, 2300), .065 * big))          # the axe-in-meat knock that small speakers reproduce
 @sfx('slice_flesh', 6, -8.5, 128)
 def f(r, i):
     c = slice_core(r, i); wet = WET(); ex = EXS()
     tear = decay(HP(wetb(pick((2, 5, 3, 8, 10, 7), i), rate=r.uniform(1.0, 1.15)), 350), .5)
     gush = decay(HP(splat(pick((1, 2, 6, 8, 2, 1), i), rate=r.uniform(.95, 1.15)), 500), .6)
     spray = grains(r, wet, .34, 26, (.012, .05), (.8, 1.7), 1.5, 900); ex_ = HP(ex[r.integers(len(ex))], 250)
-    y = mix([(c['tick'], -1.5, 0), (c['zip'], -2.5, .0005), (c['steel'], -5, 0), (c['slap'], -3, .002), (c['slab'], -3, .003), (c['thump'], -1, .002),
-             (tear, -5, .014), (ex_, -9, .020), (gush, -8, .045), (spray, -11, .055), (drips(r, .3, 7), -19, .12), (crackle(r, .09, 14), -12, .012)])
+    y = mix([(c['tick'], -1.5, 0), (c['chop'], -3, .0015), (c['zip'], -2.5, .0005), (c['steel'], -5, 0), (c['slap'], -3, .002), (c['slab'], -3, .003), (c['thump'], -1, .002),
+             (tear, -3, .014), (ex_, -6, .024), (gush, -3.5, .045), (spray, -6, .055), (drips(r, .3, 9, (250, 900)), -20, .1), (crackle(r, .09, 14), -12, .012)])
     return master(shelf(y, 6500, 2.5), 2.3, tail=.16, maxd=r.uniform(.56, .68), amt=.5)
 @sfx('slice_bone', 4, -8.5, 128)
 def f(r, i):
     c = slice_core(r, i + 2); k = pick((1, 6, 7, 4), i)
     snap = S(MW, pick(('wood_cracking_03', 'wood_breaking_02', 'wood_cracking_01', 'wood_cracking_04'), i), r.uniform(.8, .95), hp=500)
     cuc = HP(S('crunch-sounds-cucumber', f'crunch_{pick((1, 2, 6, 1), i)}_0', r.uniform(.8, 1), skip=.05 * i, dur=.25), 700)
-    y = mix([(c['tick'], -1, 0), (c['zip'], -5, 0), (c['steel'], -4, 0), (snap, -2, .001), (wetb(k, rate=r.uniform(.9, 1.05)), -2, .006), (deepb(pick((2, 5, 7, 3), i)), -4, .004),
+    y = mix([(c['tick'], -1, 0), (c['chop'], -3, .001), (c['zip'], -5, 0), (c['steel'], -4, 0), (snap, -2, .001), (wetb(k, rate=r.uniform(.9, 1.05)), -2, .006), (deepb(pick((2, 5, 7, 3), i)), -4, .004),
              (c['thump'], -1, .002), (c['slab'], -4, .002), (cuc, -8, .02), (crackle(r, .16, 34, (900, 6000)), -8, .008), (grains(r, WET(), .3, 14, hp=800), -14, .07)])
     return master(shelf(y, 6000, 2), 2.4, tail=.15, maxd=.62, amt=.5)
 @sfx('slice_final', 4, -5.5, 128)
@@ -83,7 +84,7 @@ def f(r, i):
     c = slice_core(r, i, 1.5); ex = EXS(); wet = WET()
     st = decay(steel(r, 190 * r.uniform(.94, 1.06), 1.3, 1.0, .8, lo=400), 1.1)
     chunk = [ex[j] for j in r.permutation(len(ex))[:4]]
-    y = mix([(c['tick'], 0, 0), (c['zip'], -2, 0), (shing(r, pick((2, 8, 3, 5), i), .62, 2200, .35), -5, 0), (decay(blade(i + 2, .66, hp=900), .9), -6, 0), (c['slap'], -2, .002), (towel(pick((4, 12, 36, 26), i), rate=.8), -4, .004),
+    y = mix([(c['tick'], 0, 0), (c['chop'], -1, .0015), (c['zip'], -2, 0), (shing(r, pick((2, 8, 3, 5), i), .62, 2200, .35), -5, 0), (decay(blade(i + 2, .66, hp=900), .9), -6, 0), (c['slap'], -2, .002), (towel(pick((4, 12, 36, 26), i), rate=.8), -4, .004),
              (S('thwack-sounds', pick(('01', '09', '01', '10'), i), .9), -6, 0), (sub(230, 40, .45, .035, 3), 1, .003), (hitn(pick((2, 21, 29, 35), i)), -2, .004),
              (wetb(pick((1, 6, 7, 2), i), rate=.85), -2, .018), (deepb(pick((1, 6, 2, 7), i), rate=.9), -4, .03), (crackle(r, .22, 46, (700, 6000)), -9, .015),
              (chunk[0], -5, .05), (chunk[1], -7, .11), (chunk[2], -9, .19), (chunk[3], -11, .28), (splat(pick((3, 2, 5, 1), i), rate=.85), -5, .06), (HP(splat(pick((1, 6, 8, 2), i)), 400), -7, .09),
@@ -92,7 +93,7 @@ def f(r, i):
 @sfx('reslice', 4, -10.5, 128)
 def f(r, i):
     c = slice_core(r, i + 3, .7)
-    y = mix([(c['tick'], 0, 0), (zip_(r, .05, 13500, 3200, .7, .8), -1, 0), (shing(r, pick((3, 4, 7, 2), i), 1.0, 3500, .12), -3, 0), (towel(pick((15, 23, 17, 28), i), rate=1.25, hp=300, dur=.1), -3, .001),
+    y = mix([(c['tick'], 0, 0), (c['chop'], -5, .001), (zip_(r, .05, 13500, 3200, .7, .8), -1, 0), (shing(r, pick((3, 4, 7, 2), i), 1.0, 3500, .12), -3, 0), (towel(pick((15, 23, 17, 28), i), rate=1.25, hp=300, dur=.1), -3, .001),
              (sub(260, 80, .09, .015, 2), -3, .001), (wetb(pick((10, 5, 8, 3), i), rate=1.35, hp=500, dur=.2), -7, .01), (HP(slime(pick((2, 7, 12, 11), i), rate=1.2), 700), -9, .03)])
     return master(shelf(y, 6500, 2.5), 2.1, tail=.08, maxd=.27, amt=.6)
 @sfx('slice_stone', 3, -8.5, 128)
@@ -105,8 +106,8 @@ def f(r, i):
 def f(r, i):
     c = slice_core(r, i + 1, 1.2); ex = EXS(); d = r.uniform(.3, .36)
     rip = norm(specnoise(r, d, lambda t, f: band(f, 1400 + 1500 * t / d, .8))) * (np.abs(LP(noise(r, d), 70)) * 14 + .1)[:n_(d)]     # thick fibres letting go
-    y = mix([(c['tick'], -1, 0), (c['zip'], -4, 0), (c['steel'], -6, 0), (c['thump'], 0, .002), (c['slap'], -3, .002), (wetb(pick((7, 1, 6), i), rate=.72), -1, .01), (deepb(pick((3, 1, 8), i), rate=.75), -3, .02),
-             (sat(rip, 2), -7, .05), (wetb(pick((4, 2, 9), i), rate=.8), -3, .17), (crackle(r, .4, 60, (500, 4500), 1), -8, .02), (S(MW, pick(('wood_breaking_01', 'wood_cracking_04', 'wood_breaking_01'), i), .6), -6, .2),
+    y = mix([(c['tick'], -1, 0), (c['chop'], -2, .001), (c['zip'], -4, 0), (c['steel'], -4, 0), (c['thump'], 1, .002), (c['slap'], -1, .002), (wetb(pick((7, 1, 6), i), rate=.72), -1, .01), (deepb(pick((3, 1, 8), i), rate=.75), -3, .02),
+             (sat(rip, 2), -11, .05), (wetb(pick((4, 2, 9), i), rate=.8), -3, .17), (crackle(r, .4, 60, (500, 4500), 1), -8, .02), (S(MW, pick(('wood_breaking_01', 'wood_cracking_04', 'wood_breaking_01'), i), .6), -6, .2),
              (sub(130, 42, .3, .04, 3), -2, .2), (ex[r.integers(len(ex))], -5, .24), (splat(pick((2, 5, 1), i), rate=.8), -6, .27), (grains(r, WET(), .5, 36, hp=400), -10, .28)])
     return master(shelf(y, 6000, 2), 2.7, tail=.25, maxd=1.0)
 
@@ -143,11 +144,11 @@ def f(r, i):
     f1 = (232, 246, 219, 261)[i]; big = steel(r, f1, 2.0, 1.7, 1.0, .005, 16); hi = modal(r.uniform(2400, 9500, 14), r.uniform(.25, .9, 14), r.uniform(.3, 1, 14), 1.4, r)
     y = mix([(click(r, 1.2, 4500), 1, 0), (S(SW, f'clash.{pick((1, 4, 3, 10), i)}.', .8), -3, 0), (blade(i, pick((.72, .68, .75, .7), i)), 0, 0), (blade(i + 5, pick((.5, .55, .47, .52), i)), -2, .003), (S(MM, 'dull_metal_collision_14', .7), -6, 0), (S('machete-vs-spatula', f'spatula_{pick((8, 14, 10, 7), i)}.', .7), -6, .001),
              (big, -6, 0), (hi, -10, 0), (S('metal-impact-sounds', 'bing1', pick((.9, 1, .84, 1.1), i)), -11, 0), (sub(300, 62, .2, .02, 2.6), -2, .001), (hitn(pick((12, 11, 18, 15), i)), -6, 0), (S('4-metal-dingsrings', f'ding.{i + 1}.', .8), -10, 0)])
-    return master(shelf(room(y, r, .9, -20), 5000, 2), 2.0, tail=.6, maxd=1.6, amt=.5)
+    return squash(master(shelf(room(y, r, .9, -20), 5000, 2), 2.0, tail=.6, maxd=1.6, amt=.5), -30, 2.6, .004, .16)
 @sfx('deflect', 3, -11, 128)
 def f(r, i):
     y = mix([(click(r, 1, 5000), 0, 0), (S(SW, f'clash.{pick((3, 7, 8), i)}.', .95), -4, 0), (blade(i + 8, .95, dur=.6), -1, 0), (steel(r, (380, 420, 350)[i], .7, .5, 1, lo=500), -9, 0), (sub(260, 90, .09, .015), -5, 0), (zip_(r, .16, 3000, 11000, .5), -8, .004), (S('machete-vs-spatula', f'spatula_{pick((12, 9, 13), i)}.', .9), -6, 0)])
-    return master(y, 1.7, tail=.2, maxd=.6)
+    return squash(master(y, 1.7, tail=.2, maxd=.6), -26, 2.2, .004, .1)
 @sfx('doorman_block', 3, -9.5, 128)
 def f(r, i):
     y = mix([(click(r, 1.5, 3000), -3, 0), (S(MW, 'metal_slam_01', pick((.8, .72, .9), i)), -1, 0), (S(S1, pick(('slam_02', 'slam_07', 'slam_03'), i), .8), -2, 0), (S(MM, f'collision_{pick(('12', '10', '07'), i)}', .7), -4, 0), (S(SW, f'clash.{pick((6, 9, 4), i)}.', .6, hp=1200), -5, 0), (sub(150, 44, .3, .03, 3), 0, 0), (S(MW, 'wood_slam_04', .8), -4, .003), (S(MW, 'keys_01', .8), -15, .04), (mace(i + 3, .5), -4, 0)])
@@ -170,7 +171,7 @@ def f(r, i):
 @sfx('sword_stick_stone', 2, -9, 128)
 def f(r, i):
     tw = steel(r, (165, 180)[i], 1.2, .9, .8, .012); t = np.arange(len(tw)) / SR; tw = tw * (1 + .6 * np.sin(2 * np.pi * 17 * t) * np.exp(-t / .3))          # blade wobbling in the wall
-    return master(mix([(click(r, 1.2, 4000), 0, 0), (mace(i * 2, .72, hp=500), -2, 0), (S(BF, pick(('rock_breaking_01', 'rock_falling_01'), i)), -4, .002), (S(MW, pick(('hammer_04', 'hammer_02'), i), .8), -4, 0), (sub(180, 50, .2, .02, 2.6), -1, 0), (tw, -5, .003), (crackle(r, .25, 20, (2000, 8000)), -13, .03)]), 2, tail=.4, maxd=1.0)
+    return squash(master(mix([(tw, -6, .003), (mace(i * 2, .72, hp=500), -2, 0), (S(BF, pick(('rock_breaking_01', 'rock_falling_01'), i)), -3, .002), (S(MW, pick(('hammer_04', 'hammer_02'), i), .8), -3, 0), (sub(180, 50, .2, .02, 2), -2, 0), (click(r, 1.2, 4000), -1, 0), (crackle(r, .25, 20, (2000, 8000)), -12, .03)]), 2, tail=.4, maxd=1.0), -28, 2.4, .004, .15)
 @sfx('yank', 2, -11, 128, hit=False)
 def f(r, i):
     ch = [S(RP, f'chain_0{k}', .75) for k in (1, 2, 3)]; d = .42; z = np.zeros(n_(d + .3)); t = 0
@@ -193,7 +194,7 @@ def f(r, i): return master(mix([(hitn(pick((25, 26, 28), i)), 0, 0), (S('metal-f
 @sfx('slam_dive', 1, -13, 128, hit=False)
 def f(r, i):
     d = .75; w = specnoise(r, d, lambda t, f: (band(f, 3800 * .22 ** (t / d), .6) + .8 * band(f, 700 * .4 ** (t / d), .5)) * np.minimum(1, t / .06) * (.5 + .5 * t / d)); s = sub(300, 70, d, .25, 2, 9)
-    return master(mix([(w, 0, 0), (s, -7, 0), (shing(r, 1, .8, 2500, .6, .8), -8, 0), (click(r, 1, 3000), -12, 0)]), 1.8, tail=.15, maxd=.75, amt=.1)
+    return master(mix([(w, 0, 0), (s, -19, 0), (shing(r, 1, .8, 2500, .6, .8), -8, 0), (click(r, 1, 3000), -12, 0)]), 1.8, tail=.15, maxd=.75, amt=.1)
 @sfx('slam_impact', 3, -5.5, 128)
 def f(r, i):
     y = mix([(click(r, 2.5, 2200), -1, 0), (sub(210, 32, .8, .05, 3.2), 2, 0), (hitn(pick((21, 35, 33), i)), 0, 0), (S('thwack-sounds', pick(('08', '05', '08'), i), .8), -3, 0), (S(BF, pick(('breaking_01', 'rock_falling_01', 'falling_04'), i), .7), -3, .008), (S(BF, pick(('rock_falling_03', 'rock_breaking_01', 'rock_falling_01'), i), .8), -4, .03), (S('moving-boulder', 'boulder_drop', .9), -4, .01),

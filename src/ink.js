@@ -59,7 +59,8 @@ export function inkMaterial(kind = 'body', o = {}) {
         float gx=texture2D(uBloodMap,uv+vec2(px.x*1.5,0.)).r-b.r, gy=texture2D(uBloodMap,uv+vec2(0.,px.y*1.5)).r-b.r;
         float rip=vn(vWP.xz*3.+uTime*.25)-.5;
         BN=normalize(N+vec3(-gx,0.,-gy)*2.6*wet+vec3(rip,0.,vn(vWP.zx*3.4-uTime*.2)-.5)*.07*wet);
-        rc=mix(uRed*.42,uRed*(.72+.38*clamp(b.r,0.,1.)),wet);
+        float lo=vn(vWP.xz*.55+3.)*.65+vn(vWP.xz*1.9)*.35; float tone=mix(.74,1.,smoothstep(.47,.5,lo)); float rim=smoothstep(.2,.34,b.r)*(1.-smoothstep(.34,.6,b.r));
+        rc=mix(uRed*.4,uRed*(.78+.3*clamp(b.r,0.,1.))*tone*(1.-rim*.4),wet);
       }
       #elif defined(KIND_CAPE)
       { float lv=uSoak*1.28-.1; float y=1.-vC.y; float e=(vn(vec2(vC.x*14.,vC.y*3.))-.5)*.34+(vn(vec2(vC.x*40.,vC.y*6.))-.5)*.1;
@@ -88,14 +89,14 @@ export function inkMaterial(kind = 'body', o = {}) {
       hp=an.y>an.x&&an.y>an.z?P.xz:(an.x>an.z?P.zy:P.xy);
       float D=1.-L; float ink=0.;
       ink=max(ink,ln(hp,vec2(.707,.707),F,smoothstep(.22,.75,D)*.62)*step(.2,D));
-      ink=max(ink,ln(hp+.37,vec2(-.6,.8),F*1.15,smoothstep(.5,.95,D)*.62)*step(.48,D));
+      ink=max(ink,ln(hp+.37,vec2(-.6,.8),F*1.15,smoothstep(.58,1.,D)*.55)*step(.56,D));
       ink=max(ink,smoothstep(.84,.97,D)*.9); ink*=uHatch*mix(.42,1.,smoothstep(.02,.3,bl));
       vec3 col=base*mix(.72,1.,smoothstep(.1,.75,L));
       col=mix(col,uInk,ink*(1.-red*.55));
       vec3 blood=rc*mix(.5,1.12,smoothstep(.05,.8,L)); blood=mix(blood,uInk*.5+rc*.12,ink*.55);
       col=mix(col,blood,red);
       // wet highlights, drawn as hard ink-style speculars
-      vec3 H=normalize(uSun+Vd); float sp=pow(max(dot(BN,H),0.),90.); float fr=pow(1.-max(dot(BN,Vd),0.),4.);
+      vec3 H=normalize(uSun+Vd); float sp=pow(max(dot(BN,H),0.),320.); float fr=pow(1.-max(dot(BN,Vd),0.),4.);
       col+=wet*(smoothstep(.3,.55,sp)*vec3(1.,.86,.84)*.9+fr*vec3(.55,.28,.28)*.45)*smoothstep(.05,.4,L);
       col=mix(col,vec3(1.),uFlash); col+=uGlow;
       outgoingLight=col;

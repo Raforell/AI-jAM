@@ -22,3 +22,5 @@
 .death{background:rgba(120,0,8,.82);color:#fff}.death h2{font-size:20vh}.death p{font-size:3.4vh}.death button{color:var(--k)}.death button:hover{background:var(--k);color:#fff}
 .dyes{background:rgba(12,11,13,.72);color:var(--p)}.cards{display:flex;gap:2.4vh}.cards button{width:36vh;height:40vh;color:var(--k);display:flex;flex-direction:column;justify-content:flex-end;position:relative;transition:transform .08s;border-width:.7vh}.cards button:hover{transform:translateY(-1.6vh) rotate(-1.2deg)}.cards b{font:400 5.6vh/.95 Pirata;margin-bottom:1.2vh}.cards span{font-size:2.4vh}.cards em{position:absolute;right:1.6vh;top:.6vh;font:400 7vh/1 Pirata;color:var(--r)}.cards button:hover em{color:#fff}
 .end{background:rgba(150,0,10,.86);color:#fff;gap:1.4vh}.end h2{font-size:9vh;text-align:center}.gr{font:400 17vh/1 Pirata;-webkit-text-stroke:1.5vh var(--k);paint-order:stroke fill;transform:rotate(-3deg)}.end ul{list-style:none;columns:2;column-gap:6vh;width:80vh}.end li{display:flex;justify-content:space-between;font-size:2.6vh;border-bottom:.2vh solid #fff6}.end button{color:var(--k);font-weight:800}
+
+.stg.bs{top:58vh}.stg.bs b{font-size:13vh}

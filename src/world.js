@@ -6,7 +6,7 @@ import { inkMaterial } from './ink.js';
 
 export const THEMES = {
   cathedral: { sky: 0xe9e7e2, fog: [26, 95], sun: [.45, .8, .35], sunI: 2.5, amb: 1.25, stone: 0xdedcd6, dark: 0xa9a7a3, floor: 0xe4e2dc, line: 0x8f8d89, amb_: 'amb_cathedral' },
-  foundry: { sky: 0x16161b, fog: [14, 80], sun: [-.5, .7, .3], sunI: 2.7, amb: .8, stone: 0x8b8a8c, dark: 0x4a494d, floor: 0xb9b7b3, line: 0x59585c, amb_: 'amb_foundry' },
+  foundry: { sky: 0x16161b, fog: [14, 80], sun: [-.3, .92, .2], sunI: 2.6, amb: 1.35, stone: 0x8b8a8c, dark: 0x4a494d, floor: 0xb9b7b3, line: 0x59585c, amb_: 'amb_foundry' },
   heaven: { sky: 0xffffff, fog: [34, 130], sun: [.15, .9, -.4], sunI: 2.8, amb: 1.5, stone: 0xf4f2ec, dark: 0xc9c5bb, floor: 0xf6f4ee, line: 0xb5b1a8, amb_: 'amb_heaven' },
 };
 
@@ -14,7 +14,7 @@ export class World {
   constructor(scene) { this.scene = scene; this.g = new THREE.Group(); scene.add(this.g); this.mat = inkMaterial('static'); this.cmat = inkMaterial('static'); this.boxes = []; this.cols = []; this.b = { type: 'circle', r: 24 };
     this.sun = new THREE.DirectionalLight(0xffffff, 2.5); this.sun.castShadow = true; const c = this.sun.shadow; c.mapSize.set(2048, 2048); c.camera.near = 1; c.camera.far = 90; const q = 24; Object.assign(c.camera, { left: -q, right: q, top: q, bottom: -q }); c.bias = -.0006; c.normalBias = .04; scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a8a90, 1.2); scene.add(this.hemi); }
-  clear() { this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.g.clear(); this.boxes.length = this.cols.length = 0; }
+  clear() { this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== this.mat) o.material.dispose(); }); this.g.clear(); this.boxes.length = this.cols.length = 0; }
 
   build(theme, layout) {
     this.clear(); const T = this.T = THEMES[theme]; this.theme = theme; this.scene.background = new THREE.Color(T.sky); this.scene.fog = new THREE.Fog(T.sky, ...T.fog); this.sd = V(...T.sun).normalize(); this.sun.intensity = T.sunI; this.hemi.intensity = T.amb; this.hemi.groundColor.set(theme === 'foundry' ? 0x55555c : 0x96949a);
@@ -45,7 +45,7 @@ export class World {
   }
   column(c, T) { // {x,z,r,h}
     const r = c.r || .62, h = c.h || 8.5, g = new Geo(); g.cyl(r, r * 1.06, h - 1, 9, T.stone, { p: [0, h / 2, 0] }); for (let i = 1; i < 4; i++) g.cyl(r * 1.1, r * 1.1, .12, 9, T.dark, { p: [0, h * i / 4, 0] }); g.box(r * 2.7, .55, r * 2.7, T.stone, { p: [0, .27, 0] }); g.cyl(r * 1.25, r * 1.35, .3, 9, T.stone, { p: [0, .68, 0] }); g.cyl(r * 1.5, r * 1.02, .6, 9, T.stone, { p: [0, h - .75, 0] }); g.box(r * 3.1, .45, r * 3.1, T.stone, { p: [0, h - .22, 0] });
-    const m = new THREE.Mesh(g.build(), this.cmat); m.position.set(c.x, 0, c.z); m.castShadow = m.receiveShadow = true; this.g.add(m); this.cols.push({ x: c.x, z: c.z, r: r * 1.1, h, h0: h, mesh: m, pos: m.position, cut: 0 });
+    const m = new THREE.Mesh(g.build(), inkMaterial('static')); m.position.set(c.x, 0, c.z); m.castShadow = m.receiveShadow = true; this.g.add(m); this.cols.push({ x: c.x, z: c.z, r: r * 1.1, h, h0: h, mesh: m, pos: m.position, cut: 0 });
   }
   inside(x, z, pad = 0) { const b = this.b; return b.type === 'circle' ? Math.hypot(x, z) < b.r - pad : Math.abs(x) < b.hx - pad && Math.abs(z) < b.hz - pad; }
   ground(x, z, y) { let g = 0; for (const b of this.boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y1 <= y && b.y1 > g) g = b.y1; for (const c of this.cols) if (c.h < 3 && c.h > g && c.h <= y && (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r) g = c.h; return g; }
@@ -56,9 +56,10 @@ export class World {
     for (const q of this.boxes) { if (p.y > q.y1 - .42 || p.y + h < q.y0) continue; const cx = clamp(p.x, q.x0, q.x1), cz = clamp(p.z, q.z0, q.z1), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz); if (d >= r) continue; t = true; if (d > 1e-4) { p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else { const e = [p.x - q.x0, q.x1 - p.x, p.z - q.z0, q.z1 - p.z], i = e.indexOf(Math.min(...e)); if (i === 0) p.x = q.x0 - r; else if (i === 1) p.x = q.x1 + r; else if (i === 2) p.z = q.z0 - r; else p.z = q.z1 + r; } }
     return t;
   }
-  wallHit(x, y, z, r = 0) { const b = this.b; if (b.type === 'circle') { const d = Math.hypot(x, z), m = b.r - .05 - r; if (d > m) { const nx = -x / d, nz = -z / d; return { x: -nx * (b.r - .05), z: -nz * (b.r - .05), nx, nz }; } } else { if (x > b.hx - r) return { x: b.hx, z, nx: -1, nz: 0 }; if (x < -b.hx + r) return { x: -b.hx, z, nx: 1, nz: 0 }; if (z > b.hz - r) return { x, z: b.hz, nx: 0, nz: -1 }; if (z < -b.hz + r) return { x, z: -b.hz, nx: 0, nz: 1 }; }
+  wallHit(x, y, z, r = 0, nc = false) { const b = this.b; if (b.type === 'circle') { const d = Math.hypot(x, z), m = b.r - .05 - r; if (d > m) { const nx = -x / d, nz = -z / d; return { x: -nx * (b.r - .05), z: -nz * (b.r - .05), nx, nz }; } } else { if (x > b.hx - r) return { x: b.hx, z, nx: -1, nz: 0 }; if (x < -b.hx + r) return { x: -b.hx, z, nx: 1, nz: 0 }; if (z > b.hz - r) return { x, z: b.hz, nx: 0, nz: -1 }; if (z < -b.hz + r) return { x, z: -b.hz, nx: 0, nz: 1 }; }
     for (const q of this.boxes) if (y < q.y1 - .1 && y > q.y0 && x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) { const e = [x - q.x0, q.x1 - x, z - q.z0, q.z1 - z], i = e.indexOf(Math.min(...e)); return [{ x: q.x0, z, nx: -1, nz: 0 }, { x: q.x1, z, nx: 1, nz: 0 }, { x, z: q.z0, nx: 0, nz: -1 }, { x, z: q.z1, nx: 0, nz: 1 }][i]; }
-    for (const c of this.cols) if (y < c.h) { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz); if (d < c.r + r) { const nx = dx / (d || 1), nz = dz / (d || 1); return { x: c.x + nx * c.r, z: c.z + nz * c.r, nx, nz, col: c }; } } return null; }
+    if (!nc) for (const c of this.cols) if (y < c.h) { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz); if (d < c.r + r) { const nx = dx / (d || 1), nz = dz / (d || 1); return { x: c.x + nx * c.r, z: c.z + nz * c.r, nx, nz, col: c }; } } return null; }
+  clearView(a, b, dt) { for (const c of this.cols) { const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((c.x - a.x) * dx + (c.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(a.x + dx * t - c.x, a.z + dz * t - c.z), u = c.mesh.material.userData.u.uDissolve, hid = d < c.r + .45 && c.h > 1.2; u.value = clamp(u.value + (hid ? dt * 6 : -dt * 4), 0, .78); } }
   follow(p) { this.sun.target.position.set(Math.round(p.x * 2) / 2, 0, Math.round(p.z * 2) / 2); this.sun.position.copy(this.sun.target.position).addScaledVector(this.sd, 42); }
   spot(from, min = 7, max = 20) { for (let i = 0; i < 60; i++) { const a = rnd() * 6.283, d = rr(min, max), x = from.x + Math.cos(a) * d, z = from.z + Math.sin(a) * d; if (this.inside(x, z, 2) && !this.cols.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 1.2) && !this.boxes.some(b => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) return V(x, 0, z); } return V(rr(-4, 4), 0, rr(-4, 4)); }
 }

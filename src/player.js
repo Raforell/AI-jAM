@@ -14,7 +14,7 @@ export class Player {
     this.arcs = [0, 1, 2].map(() => this.mkArc()); this.ai = 0;
     this.fly = new THREE.Mesh(swordGeo(), this.k.smat); this.fly.castShadow = true; this.fly.visible = false; G.scene.add(this.fly);
     this.chain = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1, 5), new THREE.MeshBasicMaterial({ color: 0x0a0a0c })); this.chain.visible = false; G.scene.add(this.chain);
-    this.base = { maxHp: 100, dmg: 1, reach: 1, speed: 1, soakMul: 1, healMul: 1, waveCost: 34, waves: 1, dashes: 2, throwBounce: 0, slamMul: 1, parryWin: .17, redTime: 9, resliceSoak: 1, bleed: 1, chargeMul: 1, airDmg: 1, lifesaver: 0, thorns: 0, explode: 0, spin: 0, magnet: 1 };
+    this.base = { maxHp: 100, dmg: 1, reach: 1, speed: 1, soakMul: 1, healMul: 1, waveCost: 34, waves: 1, dashes: 2, throwBounce: 0, slamMul: 1, parryWin: .17, redTime: 8, resliceSoak: 1, bleed: 1, chargeMul: 1, airDmg: 1, lifesaver: 0, thorns: 0, explode: 0, spin: 0, magnet: 1 };
     this.reset();
   }
   reset() { this.s = { ...this.base }; this.hp = this.s.maxHp; this.soak = 0; this.red = 0; this.place(0, 0, 0); this.dead = false; this.gore = 0; }
@@ -76,7 +76,7 @@ export class Player {
     if (this.hp <= 0) { if (this.s.lifesaver > 0) { this.s.lifesaver--; this.hp = 40; this.soak = 100; this.inv = 2; this.fullRed(); G.ui.banner('NOT DRY YET', 1.4); } else { this.hp = 0; this.dead = true; this.catchSword(true); G.onDeath(); } } return 'hit';
   }
   parry(attacker, from) {
-    const G = this.G, p = this.center.lerp(from, .4); this.inv = .35; G.snd('clang_parry'); G.freeze(.15); G.slowmo(.3, .45); G.flash(.5); G.cam.kick(.7); G.sparks(p, 26); this.addSoak(12); G.style.add(140, 'CLANG'); G.stat.parries++; attacker?.stagger?.(1.6); this.dashes = this.s.dashes;
+    const G = this.G, p = this.center.lerp(from, .4); this.inv = .35; G.snd('clang_parry'); G.freeze(.15); G.slowmo(.3, .45); G.flash(.5); G.cam.kick(.7); G.sparks(p, 26); this.addSoak(10); G.style.add(140, 'CLANG'); G.stat.parries++; attacker?.stagger?.(1.6); this.dashes = this.s.dashes;
     if (this.s.thorns) G.shock(this.pos, 5, 2 * this.s.thorns, 9);
   }
 
@@ -115,7 +115,7 @@ export class Player {
     else if (this.slide) {
       this.slide += dt; const boost = wet > .2, target = boost ? 23 : 13.5; let v = hv; v = damp(v, target, boost ? 5 : 1.1, dt); if (!boost) v -= dt * 3;
       if (mag) { const a = dampAngle(yawOf(this.vel.x, this.vel.z), yawOf(wish.x, wish.z), 3.6, dt); this.sdir = fwd(a); } else this.sdir = V(this.vel.x, 0, this.vel.z).normalize(); this.vel.x = this.sdir.x * v; this.vel.z = this.sdir.z * v;
-      const got = G.blood.dry(this.pos.x, this.pos.z, .95, dt * 4.5); if (got > 0) { this.addSoak(got * 1.25); this.heal(got * .55); this.gore = Math.min(1, this.gore + got * .004); G.stat.drunk += got; this.healT = (this.healT || 0) + got; if (this.healT > 9) { this.healT = 0; if (this.hp < s.maxHp) G.snd('heal_tick', { gain: .35 }); } }
+      const got = G.blood.dry(this.pos.x, this.pos.z, .95, dt * 4.5); if (got > 0) { this.addSoak(got * .42); this.heal(got * .34); this.gore = Math.min(1, this.gore + got * .004); G.stat.drunk += got; this.healT = (this.healT || 0) + got; if (this.healT > 9) { this.healT = 0; if (this.hp < s.maxHp) G.snd('heal_tick', { gain: .35 }); } }
       if (boost) { for (let i = 0; i < 2; i++) { const sd = rnd() < .5 ? -1 : 1, r = V(-this.sdir.z, 0, this.sdir.x); G.blood.drop(this.pos.x + r.x * sd * .3, this.pos.y + .1, this.pos.z + r.z * sd * .3, r.x * sd * rr(2, 6) + this.vel.x * .35, rr(1.5, 5), r.z * sd * rr(2, 6) + this.vel.z * .35, rr(.03, .09), rnd() < .25 ? 1 : 0); } }
       this.slideSnd ||= G.sndLoop('slide_loop', { gain: .1 }); this.slideSnd?.set({ gain: boost ? .8 : .25, rate: .7 + v / 30 });
       if (!I.held('slide') && this.slide > .22 || v < 7 || !this.ground || !ctl) { this.slide = 0; this.slideSnd?.stop(.12); this.slideSnd = null; }
@@ -133,7 +133,7 @@ export class Player {
 
     this.updateSwing(dt); this.updateSword(dt); this.animate(dt, wish, mag);
   }
-  doSlam() { const G = this.G, H = clamp(this.slamY - this.pos.y, 1, 12), R = (3.6 + H * .32) * this.s.slamMul; G.snd('slam_impact'); G.cam.kick(.55 + H * .05); G.freeze(.07); G.shock(this.pos, R, 1.1 * this.s.slamMul + H * .14, 11 + H * .5, true); this.landT = .3; this.inv = Math.max(this.inv, .2); if (this.onWet > .15 || G.blood.wetAt(this.pos.x, this.pos.z) > .15) { const g = G.blood.dry(this.pos.x, this.pos.z, R * .5, .5); this.addSoak(Math.min(30, g * .5)); this.heal(Math.min(16, g * .25)); for (let i = 0; i < 50; i++) { const a = rnd() * 6.283; G.blood.drop(this.pos.x + Math.cos(a), this.pos.y + .1, this.pos.z + Math.sin(a), Math.cos(a) * rr(3, 10), rr(4, 12), Math.sin(a) * rr(3, 10), rr(.05, .13), 0); } } }
+  doSlam() { const G = this.G, H = clamp(this.slamY - this.pos.y, 1, 12), R = (3.6 + H * .32) * this.s.slamMul; G.snd('slam_impact'); G.cam.kick(.55 + H * .05); G.freeze(.07); G.shock(this.pos, R, 1.1 * this.s.slamMul + H * .14, 11 + H * .5, true); this.landT = .3; this.inv = Math.max(this.inv, .2); if (this.onWet > .15 || G.blood.wetAt(this.pos.x, this.pos.z) > .15) { const g = G.blood.dry(this.pos.x, this.pos.z, R * .5, .5); this.addSoak(Math.min(12, g * .14)); this.heal(Math.min(10, g * .15)); for (let i = 0; i < 50; i++) { const a = rnd() * 6.283; G.blood.drop(this.pos.x + Math.cos(a), this.pos.y + .1, this.pos.z + Math.sin(a), Math.cos(a) * rr(3, 10), rr(4, 12), Math.sin(a) * rr(3, 10), rr(.05, .13), 0); } } }
 
   updateSwing(dt) {
     const S = this.sw, G = this.G; for (const a of this.arcs) { if (S && S.arc === a && S.t < S.wind + S.act) continue; a.t += dt; a.o.material.uniforms.k.value = clamp(a.t / .2, 0, 1); if (a.t > .2) a.o.visible = false; }
@@ -141,7 +141,7 @@ export class Player {
     if (aT > 0 && !S.done) {
       if (S.pth === 0 && aT < .9) S.pth = S.a0; if (aT >= 1) S.done = true;
       const c = this.center.add(V(0, .12, 0)); this.buildArc(S, c); G.cutSweep(this, S, c, S.pth, S.th);
-      if (this.isRed && !S.fired && aT > .45) { S.fired = true; this.wave(true); }
+      if (this.isRed && !S.fired && S.heavy && aT > .45) { S.fired = true; this.wave(true); }
     }
     if (S.t > S.wind + S.act + S.rec) this.sw = null;
   }
@@ -193,7 +193,7 @@ export class Player {
     k.handsOnly = !this.armed; if (k.handsOnly) { const sw = run ? Math.sin(this.ph) * .3 : 0; k.empty = [V(-.34, 1 + Math.abs(sw) * .3, -.1 + sw), this.yankT > 0 || this.sword?.t < .2 ? V(.2, 1.45, -.62) : V(.34, 1 + Math.abs(sw) * .3, -.1 - sw)]; } k.sword.visible = this.armed;
     const big = damp(k.sword.scale.x, this.isRed ? 1.5 : 1, 8, dt); k.sword.scale.setScalar(big);
     if (this.flip > 0) { this.flip -= dt; } k.solve(); k.root.updateMatrixWorld(true);
-    k.blood = this.gore * .62; this.gore = Math.max(0, this.gore - dt * .004); this.bladeB = Math.max(.12, (this.bladeB || 0) - dt * .05); k.swordBlood = this.isRed ? 1 : this.bladeB * .6; this.k.smat.userData.u.uGlow.value.setRGB(this.charge >= 1 ? .5 + .2 * Math.sin(G.time * 30) : this.isRed ? .35 : 0, 0, 0);
+    k.blood = this.gore * .34; this.gore = Math.max(0, this.gore - dt * .004); this.bladeB = Math.max(.12, (this.bladeB || 0) - dt * .05); k.swordBlood = this.isRed ? 1 : this.bladeB * .6; this.k.smat.userData.u.uGlow.value.setRGB(this.charge >= 1 ? .5 + .2 * Math.sin(G.time * 30) : this.isRed ? .35 : 0, 0, 0);
     const back = fwd(k.root.rotation.y).multiplyScalar(-1), gust = V(-this.vel.x, -this.vel.y * .6, -this.vel.z).multiplyScalar(1.15); if (this.isRed) gust.y += 7; this.cape.grow = damp(this.cape.grow, this.isRed ? 1.55 : 1, 5, dt); this.cape.update(Math.min(dt, .033), k.torso, this.pos, back, this.ground ? this.pos.y : this.pos.y - 5, gust); this.cape.soak = this.soak / 100; this.cape.glow = this.isRed ? .5 + .2 * Math.sin(G.time * 9) : this.soak >= 100 ? .16 + .1 * Math.sin(G.time * 6) : 0;
     if (this.soak > 15 && rnd() < dt * this.soak * .35) { const h = this.cape.hem(); G.blood.drop(h.x, h.y, h.z, rr(-.5, .5), 0, rr(-.5, .5), rr(.02, .045), 1); }
   }

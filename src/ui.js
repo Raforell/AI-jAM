@@ -34,7 +34,7 @@ export class UI {
   feed(l, n) { let e = this.fd.firstChild; if (e && e.dataset.l === l && e.dataset.t > performance.now() - 1300) { e.dataset.n = +e.dataset.n + 1; } else { e = h('div'); e.dataset.l = l; e.dataset.n = 1; this.fd.prepend(e); if (this.fd.childNodes.length > 5) this.fd.lastChild.remove(); } e.dataset.t = performance.now(); e.innerHTML = l + (e.dataset.n > 1 ? ` <em>x${e.dataset.n}</em>` : ''); this.anim(e, 'go'); }
   hitmark(k) { this.hm.className = 'hm' + (k ? ' k' : ''); this.anim(this.hm, 'go'); }
   capeFull() { this.tip_('FULL RED READY', 'PRESS <kbd>Q</kbd>', 3, 'full'); } capeEmpty() { this.anim(this.q('.cape'), 'no'); }
-  stage(S, i) { this.stg.innerHTML = `<small>${S.boss ? S.sub : ACTS[S.act].name}</small><b>${S.name}</b>`; this.anim(this.stg, 'go'); }
+  stage(S, i) { this.stg.innerHTML = `<small>${S.boss ? S.sub : ACTS[S.act].name}</small><b>${S.name}</b>`; this.stg.classList.toggle('bs', !!S.boss); this.anim(this.stg, 'go'); }
   wave(n, m) { this.left.textContent = `WAVE ${n}/${m}`; this.anim(this.left, 'go'); }
   cleared(c) { this.stg.innerHTML = `<small>${Math.round(c * 100)}% OF THE FLOOR PAINTED</small><b>${['SLAUGHTERED', 'BUTCHERED', 'NOTHING LEFT'][Math.floor(Math.random() * 3)]}</b>`; this.anim(this.stg, 'go'); }
   bossBar(b, S) { this.b = b; this.boss.classList.toggle('off', !b); if (b) { this.q('.bn').textContent = S.name; this.bg = 1; } }

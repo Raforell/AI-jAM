@@ -146,7 +146,7 @@ def steel(rng, f1=210, dur=1.4, t60=1.3, bright=0.5, beat=0.004, extra=10, lo=0)
     y = modal(F, D, A, dur, rng); return norm(HP(y, lo) if lo else y)
 
 def bubble(rng, f, dur=None):
-    d = dur or rng.uniform(0.02, 0.06); t = np.arange(n_(d * 2.2)) / SR; fr = f * (1 + rng.uniform(0.4, 2.2) * t / d)
+    d = dur or rng.uniform(0.02, 0.06); t = np.arange(n_(d * 2.2)) / SR; fr = f * (1 + rng.uniform(0.05, 0.45) * t / d)
     return fade_in(np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.exp(-t / d * 3), 0.001)
 def drips(rng, dur, count, f=(350, 1600), shape=1.5):
     y = np.zeros(n_(dur + 0.2))
@@ -227,13 +227,13 @@ def master(x, drive=1.25, peak=-1.0, hp=28, tail=0.05, th=-62, amt=0.4, maxd=Non
 def _hits(slug, pat, gap):
     x = raw(slug, pat); h = 128; n = len(x) // h; e = np.abs(x[:n * h]).reshape(n, h).max(1); on = []; ref = e.max()
     for i in range(4, n):
-        if e[i] > .12 * ref and e[i] > 4 * e[max(0, i - 6):i - 1].min() and (not on or i - on[-1] > gap * SR / h): on.append(i)
+        if e[i] > .035 * ref and e[i] > 3 * e[max(0, i - 6):i - 1].min() and (not on or i - on[-1] > gap * SR / h): on.append(i)
     out = []
     for k, i in enumerate(on):
         b = on[k + 1] * h - 400 if k + 1 < len(on) else len(x); s = x[max(0, i * h - 300):b]
         if len(s) > .25 * SR: out.append((np.abs(s).max() * min(1, len(s) / SR / .8), fade_out(s, .08)))
     return [norm(s) for p, s in sorted(out, key=lambda q: -q[0])]
-def H(slug, pat, k=0, rate=1.0, hp=0, lp=0, dur=None, gap=.25):
+def H(slug, pat, k=0, rate=1.0, hp=0, lp=0, dur=None, gap=.1):
     """k-th best single hit out of a long multi-hit recording."""
     USED.add(slug); q = _hits(slug, pat, gap); x = q[k % len(q)]; x = x[onset(x):]
     if rate != 1: x = pitch(x, rate)
