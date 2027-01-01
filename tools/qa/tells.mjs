@@ -1,0 +1,7 @@
+// stills of the new tells: GORGE vomit zone + black glint, bolter thread, bannerman, edge markers, HUD left on after pausing the flight
+import { open } from './lib.mjs'; const g = await open({ w: 800, h: 450, q: 1 }), p = g.page; await p.evaluate(() => { G.ui.fade = (v, t, cb) => cb && cb(); G.god = true; });
+await p.evaluate(() => { G.start('warrior', { seed: 7, stage: 3 }); adv(3); const B = G.boss; B.cd = 9; B.pos.set(0, 0, 2); B.yaw = Math.atan2(0, -1); G.player.place(0, 9, 0); B.go('puke'); B.warn(1.2, 3, true); B.zn = G.zone(B, 15, .31); adv(.16); }); await g.snap(); await p.evaluate(() => adv(.45)); await g.snap(); await p.evaluate(() => adv(.7)); await g.snap();
+await p.evaluate(() => { G.start('warrior', { seed: 7, stage: 4 }); adv(1); G.noDir = true; G.enemies.slice().forEach(e => e.remove()); G.enemies.length = 0; G.gore.clear(); const e = G.spawn('bolter', { x: -3, z: -11 }, true); e.cd = 0; adv(.9); }); await g.snap();
+await p.evaluate(() => { G.enemies.slice().forEach(e => e.remove()); G.enemies.length = 0; G.spawn('banner', { x: 1, z: -6 }, true); for (let i = 0; i < 6; i++) G.spawn('husk', { x: i * 1.6 - 4, z: -8 }, true).cd = 5; adv(.9); }); await g.snap();
+await p.evaluate(() => { G.noDir = false; G.start('warrior', { seed: 3, stage: 3 }); adv(.5); G.next(4); adv(5); G.ui.hud(true); }); await g.snap();
+console.log(g.sheet('tells.png', 3), g.errs); await g.close();
