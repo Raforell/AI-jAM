@@ -1,0 +1,17 @@
+// targeted repros. node tools/qa/bugs.mjs
+import { open } from './lib.mjs';
+const g = await open({ w: 640, h: 360, q: .6 }), p = g.page, ev = async (l, f) => { try { console.log(l, JSON.stringify(await p.evaluate(f))); } catch (e) { console.log(l, 'THREW', e.message.slice(0, 200)); } };
+const scr = `window.S=()=>({state:G.state,stage:G.stage,dead:G.player.dead,hp:G.player.hp,scr:document.querySelector('.scr').className,h2:document.querySelector('.scr h2')?.textContent,cut:!!G.cut,en:G.enemies.length})`; await p.evaluate(scr);
+// A: last enemy and player die together
+await ev('A setup', () => { G.start('warrior', { seed: 3, stage: 0 }); adv(2); G.enemies.slice().forEach(e => e.remove()); G.enemies.length = 0; G.wi = 5; G.queue = []; G.player.hp = 20; const e = G.spawn('wineskin', { x: G.player.pos.x + 1.5, z: G.player.pos.z }, true); adv(1 / 60); return S(); });
+await ev('A wait', () => { adv(2.2); return S(); }); await ev('A +1s', () => { adv(1.2); return S(); }); await ev('A +3s', () => { adv(3); return S(); }); await g.snap('A');
+await ev('A pick dye 1', () => { dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1' })); return S(); }); await p.waitForTimeout(600); await ev('A next', () => { press('up'); adv(6); rel('up'); return { ...S(), pos: G.player.pos.toArray() }; }); await g.snap('A2'); await ev('A later', () => { adv(30); return S(); });
+// B: endless with all dyes taken
+await ev('B', () => { G.start('warrior', { seed: 3, endless: true }); adv(1); const P = G.player; G.taken = { long: 3, heavy: 3, cape: 2, veins: 2, dash: 2, tide: 2, cheap: 2, boom: 1, slam: 2, charge: 1, clang: 2, red: 2, heal: 2, hp: 2, air: 2, chain: 2, save: 1, mag: 1 }; G.enemies.slice().forEach(e => e.remove()); G.enemies.length = 0; G.wi = 99; G.queue = []; adv(3); return { ...S(), buttons: document.querySelectorAll('.cards button').length }; }); await g.snap('B');
+// C: style score survives death (farm)
+await p.waitForTimeout(300); await ev('C', () => { G.ui.fade = (v, t, cb) => cb && cb(); G.start('warrior', { seed: 3, stage: 0 }); const o = []; for (let i = 0; i < 4; i++) { adv(1); G.player.inv = 0; G.player.takeHit(999, G.player.center, null, { unblockable: true, name: 'x' }); adv(2.5); G.retry(); adv(.5); o.push(G.style.score); } return o; });
+// D: pause keys
+await ev('D', () => { G.start('warrior', { seed: 3 }); adv(1); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP' })); const a = S(); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP' })); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })); return [a.scr, S().scr]; });
+// E: gamepad on menus
+await ev('E', () => { G.ui.onQuit(); const B = Array.from({ length: 17 }, () => ({ pressed: false })); navigator.getGamepads = () => [{ axes: [0, 0, 0, 0], buttons: B }]; adv(.1); const r = []; for (const i of [0, 9, 1, 2]) { B[i].pressed = true; adv(.1); B[i].pressed = false; adv(.1); r.push(S().state); } G.start('warrior', { seed: 3 }); adv(1); B[9].pressed = true; adv(.1); B[9].pressed = false; r.push('start btn in game: ' + S().scr); G.player.hp = 1; G.player.inv = 0; G.player.takeHit(99, G.player.center, null, { unblockable: true }); adv(2.5); r.push(S().scr); B[0].pressed = true; adv(.1); B[0].pressed = false; B[9].pressed = true; adv(.2); r.push('after A+Start: ' + S().scr); navigator.getGamepads = () => []; return r; });
+console.log(g.sheet('bugs.png', 3), g.errs); await g.close();

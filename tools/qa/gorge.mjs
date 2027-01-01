@@ -1,0 +1,6 @@
+// what a masher sees when GORGE kills them. Frame burst over each hit, full size.
+import { open } from './lib.mjs'; import fs from 'fs'; const st = +(process.argv[2] || 3);
+const g = await open({ w: 960, h: 540 }), p = g.page; await p.evaluate(fs.readFileSync(new URL('./styles.js', import.meta.url), 'utf8'));
+await p.evaluate(st => { window.BL = []; const P = G.player, th = P.takeHit.bind(P); P.takeHit = (d, f, a, o) => { const r = th(d, f, a, o); if (r === 'hit') BL.push([+(G.stT).toFixed(2), a?.name || o?.name, a?.st, +a?.t?.toFixed?.(2), Math.round(d), Math.round(P.hp), o?.unblockable ? 'UNBLOCKABLE' : '']); return r; }; window.botf = mkStyle('mash', { seed: 7 }); G.start('warrior', { seed: 7, stage: st }); }, st);
+let prev = 0, shots = 0; for (let i = 0; i < 700 && shots < 12; i++) { const n = await p.evaluate(() => { for (let k = 0; k < 4; k++) { botf(); G.step(1 / 60); G.blood.flush(); } return [BL.length, G.boss?.st, G.boss?.t, G.player.dead]; }); if (shots % 12 < 12 && (['belly', 'sweep', 'charge', 'slam', 'vomit', 'jump', 'bite', 'roll'].includes(n[1]) && i % 6 === 0 || n[0] > prev)) { await g.snap(); shots++; } prev = n[0]; if (n[3]) break; }
+console.log(JSON.stringify(await p.evaluate(() => BL))); console.log(g.sheet('boss' + st + '.png', 3), g.errs, g.dir); await g.close();
