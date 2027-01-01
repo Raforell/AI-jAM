@@ -27,7 +27,7 @@ Nothing cute, nothing delicate. Voters are the jam community; a panel judges the
 ## Controls
 WASD move / mouse aim / LMB swing (the cut follows your mouse flick) / hold LMB charged cleave
 RMB throw the sword; RMB again = yank yourself to it; LMB while out = recall it
-SPACE jump, double jump / SHIFT dash (i-frames) / CTRL or C slide, in air = slam
+SPACE jump, double jump / SHIFT dash (i-frames) / C slide, in air = slam
 E crimson wave / Q or F FULL RED / swinging into an attack or projectile at the right moment = CLANG (parry)
 
 ## Mess ranks (style meter)

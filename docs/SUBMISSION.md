@@ -13,7 +13,7 @@ You are a knight with a two-handed sword taller than you are. Cut monsters, corp
 
 ## Instructions and controls
 Runs in the browser. Unzip and open index.html, or play on the page. No install, no login. Keyboard and mouse or gamepad. Chrome or Edge on a Windows PC with any dedicated or recent integrated GPU; lower "Resolution" in Options if needed.
-WASD move / Mouse aim / LMB cut (flick the mouse to choose the angle) / hold LMB charged cleave / RMB throw the sword, RMB again fly to it, LMB call it back / Space jump and double jump / Shift dash / Ctrl or C slide, slam in the air / E Crimson Wave / Q or F FULL RED / P or Esc pause
+WASD move / Mouse aim / LMB cut (flick the mouse to choose the angle) / hold LMB charged cleave / RMB throw the sword, RMB again fly to it, LMB call it back / Space jump and double jump / Shift dash / C slide, slam in the air / E Crimson Wave / Q or F FULL RED / P or Esc pause
 Start: pick a difficulty. End: defeat WHITE DEATH, the 12th arena.
 
 ## Files

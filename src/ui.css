@@ -24,3 +24,6 @@
 .end{background:rgba(150,0,10,.86);color:#fff;gap:1.4vh}.end h2{font-size:9vh;text-align:center}.gr{font:400 17vh/1 Pirata;-webkit-text-stroke:1.5vh var(--k);paint-order:stroke fill;transform:rotate(-3deg)}.end ul{list-style:none;columns:2;column-gap:6vh;width:80vh}.end li{display:flex;justify-content:space-between;font-size:2.6vh;border-bottom:.2vh solid #fff6}.end button{color:var(--k);font-weight:800}
 
 .stg.bs{top:58vh}.stg.bs b{font-size:13vh}
+
+.hurt{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;transform:rotate(var(--a))}.hurt i{position:absolute;left:-13vh;top:-34vh;width:26vh;height:8vh;border-top:2.2vh solid var(--r);border-radius:50%;filter:drop-shadow(0 0 .2vh #000)}.hurt.go{animation:hu .9s}@keyframes hu{0%,45%{opacity:1}100%{opacity:0}}
+.warnd{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}.warnd:before{content:"";position:absolute;left:-3vh;top:-3vh;border:3vh solid transparent;border-bottom:5vh solid var(--c);border-top:0;filter:drop-shadow(0 0 .3vh #fff) drop-shadow(0 0 .3vh #fff)}

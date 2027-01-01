@@ -37,7 +37,7 @@ const L1 = .31, L2 = .36, T1 = .43, T2 = .43;
 
 export class Knight { // pure visuals: give it a pose, it solves the limbs
   constructor(scene) {
-    const P = parts(); this.root = new THREE.Group(); this.root.scale.setScalar(1.12); scene.add(this.root); this.mat = inkMaterial('body'); this.smat = inkMaterial('body');
+    const P = parts(); this.root = new THREE.Group(); this.root.scale.setScalar(1.12); scene.add(this.root); this.mat = inkMaterial('body', { solid: true }); this.smat = inkMaterial('body', { solid: true });
     const mk = (g, par = this.root, m = this.mat) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; par.add(o); return o; };
     this.hips = mk(P.hips); this.torso = mk(P.t); this.head = mk(P.head, this.torso); this.head.position.set(0, .72, -.03);
     this.paul = [-1, 1].map(s => { const o = mk(P.paul, this.torso); o.position.set(s * .36, .52, 0); o.rotation.z = s * -.28; return o; });

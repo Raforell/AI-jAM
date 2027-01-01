@@ -1,12 +1,13 @@
-const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash', ControlLeft: 'slide', KeyC: 'slide', KeyE: 'wave', KeyQ: 'red', KeyF: 'red', KeyR: 'throw' };
+const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash', KeyC: 'slide', KeyE: 'wave', KeyQ: 'red', KeyF: 'red', KeyR: 'throw' };
+const BTN = ['atk', 'wave', 'throw', 'slide', 'dash'];
 export class Input {
   constructor(el) {
     this.el = el; this.down = new Set(); this.pressed = new Set(); this.dx = this.dy = 0; this.hist = []; this.sens = 1; this.enabled = false; this.locked = false; this.bot = null; this.invert = false; this.pad = null;
     addEventListener('keydown', e => { if (!this.enabled) return; const a = MAP[e.code]; if (a) { e.preventDefault(); if (!e.repeat) this.press(a); } });
     addEventListener('keyup', e => { const a = MAP[e.code]; if (a) this.release(a); });
     // embeds that refuse pointer lock still get a playable mouse: free cursor plus turning at the edges
-    addEventListener('mousedown', e => { if (!this.enabled || !this.locked) return; e.preventDefault(); this.press(e.button === 2 ? 'throw' : e.button === 1 ? 'wave' : 'atk'); });
-    addEventListener('mouseup', e => this.release(e.button === 2 ? 'throw' : e.button === 1 ? 'wave' : 'atk')); addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('mousedown', e => { if (!this.enabled || !this.locked) return; e.preventDefault(); this.press(BTN[e.button] || 'atk'); });
+    addEventListener('mouseup', e => this.release(BTN[e.button] || 'atk')); addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('mousemove', e => { if (!this.locked || !this.enabled) return; const k = Math.abs(e.movementX) > 400 ? 0 : 1; this.move(e.movementX * k, e.movementY * k); }); addEventListener('blur', () => this.down.clear());
     document.addEventListener('pointerlockchange', () => { if (this.noLock) return; this.locked = document.pointerLockElement === el; if (!this.locked) { this.down.clear(); this.onUnlock?.(); } });
   }

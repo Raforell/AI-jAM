@@ -1,19 +1,21 @@
 // The look: ink on paper, and one red.
 import * as THREE from 'three';
 export const inkU = {
+  uHero: { value: new THREE.Vector4(0, 0, 0, 0) }, // xyz: the knight's chest. whatever stands between it and the camera is cut open
   uBloodMap: { value: null }, uArena: { value: 64 }, uTime: { value: 0 }, uSun: { value: new THREE.Vector3(.4, .8, .3).normalize() },
   uInk: { value: new THREE.Color(0x07070a) }, uRed: { value: new THREE.Color(0xc80010) }, uHatch: { value: 1 },
 };
-const NOISE = /* glsl */`
+export const NOISE = /* glsl */`
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 float vn3(vec3 p){ return (vn(p.xy*1.0+p.z*1.7)+vn(p.yz+p.x*1.3)+vn(p.zx+p.y*1.9))/3.; }`;
 
+export const CUTAWAY = `uniform vec4 uHero; bool cutaway(vec3 p, float rad){ vec3 d=uHero.xyz-cameraPosition; float L=length(d); d/=L; vec3 q=p-cameraPosition; float t=dot(q,d); if(t>L-.75||uHero.w<.5) return false; float e=length(q-d*t); return e<rad*mix(.55,1.,t/L)*(1.+.18*(vn(q.xy*6.+q.z*3.)-.5)); }`;
 // kind: 'static' reads the floor blood map; 'body' uses a per-object blood amount; 'cape' soaks from the hem up
 export function inkMaterial(kind = 'body', o = {}) {
   const m = new THREE.MeshLambertMaterial({ color: o.color ?? 0xffffff, vertexColors: true, side: o.side ?? THREE.FrontSide });
-  const u = m.userData.u = { uBlood: { value: o.blood ?? 0 }, uGlow: { value: new THREE.Color(0) }, uFlash: { value: 0 }, uDissolve: { value: 0 }, uSoak: { value: 0 } };
+  const u = m.userData.u = { uBlood: { value: o.blood ?? 0 }, uGlow: { value: new THREE.Color(0) }, uFlash: { value: 0 }, uDissolve: { value: 0 }, uSoak: { value: 0 }, uSolid: { value: o.solid ? 1 : 0 }, uHs: { value: 1 } };
   m.defines = { ['KIND_' + kind.toUpperCase()]: 1 };
   m.customProgramCacheKey = () => 'ink-' + kind;
   m.onBeforeCompile = (sh) => {
@@ -36,13 +38,17 @@ export function inkMaterial(kind = 'body', o = {}) {
       #ifdef KIND_CAPE
       varying vec2 vC;
       #endif
-      uniform sampler2D uBloodMap; uniform float uArena,uTime,uBlood,uFlash,uDissolve,uSoak,uHatch; uniform vec3 uSun,uInk,uRed,uGlow;
+      uniform sampler2D uBloodMap; uniform float uArena,uTime,uBlood,uFlash,uDissolve,uSoak,uHatch,uSolid,uHs; uniform vec3 uSun,uInk,uRed,uGlow;
       ${NOISE}
+      ${CUTAWAY}
       float ln(vec2 p, vec2 d, float f, float w){ float x=dot(p,d)*f+vn(p*2.3)*.55; float s=abs(fract(x)*2.-1.); float a=fwidth(x)*2.; 
         float k=smoothstep(w+a,w-a,1.-s); return mix(k,w,clamp(a-.35,0.,1.)); }
       `).replace('#include <map_fragment>', `#include <map_fragment>
       #ifdef KIND_CAPE
       { float e=vC.y+(vn(vec2(vC.x*26.,1.))-.5)*.11+(vn(vec2(vC.x*9.,4.))-.5)*.14; if(e>1.02) discard; }
+      #endif
+      #ifndef KIND_CAPE
+      if(uSolid<.5 && (vWN.y<.6||vWP.y>.4) && cutaway(vWP,.85)) discard;
       #endif
       if(uDissolve>0. && vn3(vLP*7.)<uDissolve*1.15-.1) discard;`)
       .replace('#include <opaque_fragment>', `
@@ -84,8 +90,9 @@ export function inkMaterial(kind = 'body', o = {}) {
       #ifdef KIND_STATIC
       vec3 P=vWP; float F=7.;
       #else
-      vec3 P=vLP; float F=30.;
+      vec3 P=vLP*uHs; float F=26.;
       #endif
+      { float cd=distance(cameraPosition,vWP); F*=cd<1.6?4.:cd<4.2?2.:1.; }
       hp=an.y>an.x&&an.y>an.z?P.xz:(an.x>an.z?P.zy:P.xy);
       float D=1.-L; float ink=0.;
       ink=max(ink,ln(hp,vec2(.707,.707),F,smoothstep(.22,.75,D)*.62)*step(.2,D));
@@ -98,6 +105,7 @@ export function inkMaterial(kind = 'body', o = {}) {
       // wet highlights, drawn as hard ink-style speculars
       vec3 H=normalize(uSun+Vd); float sp=pow(max(dot(BN,H),0.),320.); float fr=pow(1.-max(dot(BN,Vd),0.),4.);
       col+=wet*(smoothstep(.3,.55,sp)*vec3(1.,.86,.84)*.9+fr*vec3(.55,.28,.28)*.45)*smoothstep(.05,.4,L);
+      if(uSolid>.5){ float rim=pow(1.-max(dot(N,Vd),0.),2.5); col=mix(col,vec3(.93,.95,1.),smoothstep(.35,.6,rim)*.75); }
       col=mix(col,vec3(1.),uFlash); col+=uGlow;
       outgoingLight=col;
       #include <opaque_fragment>`);
