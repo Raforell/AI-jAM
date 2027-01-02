@@ -42,7 +42,7 @@ export class Enemy {
   loseLimb(p, c) { const G = this.G; G.snd('limb_off', { pos: p.joint }); G.blood.burst(p.joint, c.push.clone().add(V(0, .6, 0)), 30, 9, .6, .08); for (const q of this.parts) if (q.parent === this.parts.indexOf(p) && !q.gone) G.gore.sever(q, V(c.push.x * 6, 6, c.push.z * 6)); G.gore.sever(p, V(c.push.x * 6 + rr(-2, 2), rr(5, 9), c.push.z * 6 + rr(-2, 2))); G.style.add(40, 'AMPUTATION'); }
   die(c) {
     if (this.dead) return; const G = this.G; this.dead = true; this.token(false); if (this.boss) return this.bossDie(c); const o = G.gore.dismember(this.parts, c.n, c.at, V(c.push.x, 0, c.push.z).multiplyScalar(clamp(c.dmg * 2.4, 2, 9)).add(V(0, c.launch || rr(1, 3), 0)), {});
-    const at = o.center ? V(...o.center) : c.at; const n = this.blood * G.player.s.bleed;
+    this.bodies = o.bodies; const at = o.center ? V(...o.center) : c.at; const n = this.blood * G.player.s.bleed;
     G.blood.burst(at, c.n, 34 * n, 11, .55, .085); G.blood.burst(at, c.n.clone().negate(), 34 * n, 11, .55, .085); G.blood.burst(at, UP, 16 * n, 9, .5, .09);
     G.blood.puff(at, 3.2 * Math.sqrt(this.blood) * this.scale, c.ang, .17, 2.1); G.blood.puff(at, 2.3 * this.scale, undefined, .22);
     for (let i = 0; i < 2 * n; i++) G.blood.stamp(this.pos.x + rr(-.8, .8), this.pos.z + rr(-.8, .8), rr(1.7, 3) * Math.sqrt(this.blood), { wet: .8 }); const yaw = Math.atan2(c.push.z, c.push.x); G.blood.stamp(this.pos.x + c.push.x * 2, this.pos.z + c.push.z * 1.6, 4 * Math.sqrt(this.blood), { cell: 10 + Math.floor(rnd() * 6), rot: yaw, stretch: 1.4 });

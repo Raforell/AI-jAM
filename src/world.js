@@ -24,7 +24,7 @@ export class World {
     for (const q of L.boxes) this.box(g, q, T); const m = new THREE.Mesh(g.build(), this.mat); m.receiveShadow = true; m.castShadow = true; this.g.add(m); for (const c of L.cols) this.column(c, T); this.L = L;
   }
   floor(g, L, T) { // joints are drawn by the shader. open places end at the rim
-    const b = this.b, R = Math.max(b.r, b.hx, b.hz) + 1.5; if (!this.open) return g.box(R * 2 + 30, .2, R * 2 + 30, T.floor, { p: [0, -.1, 0] }); if (b.type === 'circle') g.cyl(b.r + .9, b.r + .5, .8, 44, T.floor, { p: [0, -.4, 0] }); else g.box(b.hx * 2 + 2, .8, b.hz * 2 + 2, T.floor, { p: [0, -.4, 0] });
+    const b = this.b, R = Math.max(b.r, b.hx, b.hz) + 1.5; if (!this.open) return g.box(R * 2 + 30, .2, R * 2 + 30, T.floor, { p: [0, -.1, 0] }); if (b.type === 'circle') g.cyl(b.r + .9, b.r + .5, .8, 44, T.floor, { p: [0, -.4, 0] }); else if (L.style === 'bridge') { const z = [-b.hz - 1, -23, -13.5, 13.5, 23, b.hz + 1]; for (let i = 0; i < 5; i++) g.box(b.hx * 2 + 2, .8, z[i + 1] - z[i], T.floor, { p: [0, -.4, (z[i] + z[i + 1]) / 2] }); } /* it has to come apart */ else g.box(b.hx * 2 + 2, .8, b.hz * 2 + 2, T.floor, { p: [0, -.4, 0] });
   }
   walls(g, L, T, dome) {
     const B = this.b, H = 15, seg = []; if (B.type === 'circle') { const n = 20; for (let i = 0; i < n; i++) { const a = i / n * 6.2832; seg.push({ x: Math.sin(a) * (B.r + .6), z: Math.cos(a) * (B.r + .6), a, w: 2 * (B.r + .6) * Math.tan(Math.PI / n) }); } }

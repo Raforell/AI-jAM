@@ -30,3 +30,8 @@
 - The hole in the wall shows the real outside (same sky, the castle you left). The pale card behind it is gone.
 - GORGE: longer arms, hands that slide around the belly; arm vertices inside the belly 0 to 5% on average, was visible in every idle.
 - WHITE DEATH, GORGE and the paladins use captured human motion, re-timed (slow wind-up, fast hit, heavy recovery) on top of springs and planted feet. Feet both in the air while walking: 76% in a first version, now 0%.
+
+## Jan 2: the knight and the arenas
+- Found that every forward lean of the player had the wrong sign: he ran, cut and dashed leaning back. Fixed. Body rebuilt: hips lead, chest follows, planted steps into every cut, captured run (CMU 09_01), skid, somersault, downward cuts bite the floor, the sword rests where the last cut left it. Swing timing is untouched.
+- One rule per arena (`src/rules.js`): censer you can bat, dead that get up unless cut twice, belts into rollers, blood tide, collapsing bridge, fingers that slam and can be cut off, altar that fills the cape, falling sky.
+- Bot, two seeds per arena: all cleared; the rules cost the player 0 to 22 HP and killed enemies in most rooms.
