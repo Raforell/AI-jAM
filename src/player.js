@@ -16,7 +16,19 @@ export class Player {
     this.fly = new THREE.Mesh(swordGeo(), this.k.smat); this.fly.castShadow = true; this.fly.visible = false; G.scene.add(this.fly);
     this.chain = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1, 5), new THREE.MeshBasicMaterial({ color: 0x0a0a0c })); this.chain.visible = false; G.scene.add(this.chain);
     this.base = { maxHp: 100, dmg: 1, reach: 1, speed: 1, soakMul: 1, healMul: 1, waveCost: 34, waves: 1, dashes: 2, throwBounce: 0, slamMul: 1, parryWin: .17, redTime: 8, resliceSoak: 1, bleed: 1, chargeMul: 1, airDmg: 1, lifesaver: 0, thorns: 0, explode: 0, spin: 0, magnet: 1, swordL: 1, swordW: 1, fell: 0, edge: 0, fan: 0, mill: 0, meteor: 0, step: 0, scythe: 0, capeK: 1, drink: 1, redKill: 0, jumps: 2, size: 1 }; this.fans = [0, 1].map(() => { const m = new THREE.Mesh(this.fly.geometry, this.k.smat); m.visible = false; G.scene.add(m); return m; });
-    this.reset();
+    this.mkFlame(); this.reset();
+  }
+  // The blade burns while a skill is in it: FULL RED, a wave just thrown, a charge that is ready. Drawn like the fire of the slingshot
+  mkFlame() {
+    const N = 18, M = 6, g = new THREE.BufferGeometry(), p = [], ix = []; for (let k = 0; k < 3; k++) for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { p.push(k - 1, i / N, j / M); if (i < N && j < M) { const a = k * (N + 1) * (M + 1) + i * (M + 1) + j; ix.push(a, a + 1, a + M + 1, a + 1, a + M + 2, a + M + 1); } } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: inkU.uTime, a: { value: 0 }, W: { value: V(0, 1, 0) } }, vertexShader: `varying vec3 q; uniform float t,a; uniform vec3 W; void main(){ q=position; vec3 X=normalize(cross(vec3(0.,1.,0.),W)+vec3(1e-4)); float s=position.z, v=position.y; vec3 D=W+X*position.x*(.34+.2*length(W)); float len=(.55+.45*sin(v*3.1))*(.8+.2*sin(t*17.+v*9.+position.x*2.)); vec3 p=vec3(0.,mix(.12,2.34,v),0.)+D*((s*1.12-.12)*len*a)+X*sin(v*11.-t*21.+position.x*2.)*.05*s; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
+      fragmentShader: `varying vec3 q; uniform float t,a; float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); } void main(){ float s=q.z,v=q.y; float e=n(vec2(v*8.+q.x*5.,s*2.3-t*7.))*.62+n(vec2(v*19.+q.x*3.,s*5.-t*12.))*.38-s*1.02+.26; e-=smoothstep(.9,1.,v)*.5+smoothstep(.1,.0,v)*.5+(1.-a)*.25; if(e<.05) discard; vec3 c=mix(vec3(.03,.0,.01),vec3(.95,.0,.035),step(.13,e)); c=mix(c,vec3(1.5,1.3,1.15),step(.5,e)); gl_FragColor=vec4(c,1.); }` });
+    this.fl = new THREE.Mesh(g, m); this.fl.frustumCulled = false; this.fl.visible = false; this.fl.matrixAutoUpdate = false; this.G.scene.add(this.fl); this.flA = 0; this.waveT = 0; this.flW = V(); this.flP = V();
+  }
+  burn(dt) {
+    this.waveT = Math.max(0, this.waveT - dt); const want = this.dead ? 0 : this.isRed ? 1 : this.charge >= 1 ? .8 : this.waveT > 0 ? .85 : this.charge > .3 ? this.charge * .45 : 0; this.flA = damp(this.flA, want, want > this.flA ? 16 : 6, dt); const on = this.flA > .04 && !this.G.cam.cine || this.flA > .04 && this.brace === 9, o = this.armed ? this.k.blade : this.fly; this.fl.visible = on && (this.armed ? this.k.root.visible : this.fly.visible); if (!this.fl.visible) return;
+    o.updateWorldMatrix(true, false); this.fl.matrix.copy(o.matrixWorld); this.fl.matrixWorldNeedsUpdate = true; const tip = V(0, 1.5, 0).applyMatrix4(o.matrixWorld); if (dt > 0) { const w = V().subVectors(this.flP, tip).multiplyScalar(.03 / dt).clampLength(0, .75); w.y += .42; this.flW.lerp(w, 1 - Math.exp(-22 * dt)); if (rnd() < dt * 26 * this.flA) { const q = V(0, rr(.5, 2.2), 0).applyMatrix4(o.matrixWorld); this.G.sparkL.push({ x: q.x, y: q.y, z: q.z, vx: this.flW.x * 7 + rr(-1, 1), vy: rr(2, 5), vz: this.flW.z * 7 + rr(-1, 1), t: rr(.15, .4) }); } } this.flP.copy(tip);
+    const q = new THREE.Quaternion(); o.getWorldQuaternion(q); const l = this.flW.clone().applyQuaternion(q.invert()); l.y *= .35; if (l.lengthSq() < .01) l.set(.2, 0, .2); this.fl.material.uniforms.W.value.copy(l); this.fl.material.uniforms.a.value = this.flA;
   }
   reset() { this.s = { ...this.base }; this.hp = this.s.maxHp; this.soak = 0; this.red = 0; this.place(0, 0, 0); this.dead = false; this.gore = 0; }
   place(x, z, yaw = 0, y = 0) {
@@ -68,7 +80,7 @@ export class Player {
   wave(free) {
     const G = this.G; if (!free) { if (this.soak < this.s.waveCost) { G.snd('ui_error', { gain: .5 }); G.ui.capeEmpty(); return; } this.soak -= this.s.waveCost; if (this.armed) this.startSwing('light', Math.PI + .15, { noFlick: true }); }
     const d = G.aimDir(this.center), n = this.s.waves, cast = { boss: 0 }; for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * .3, q = d.clone().applyAxisAngle(UP, a); const S = this.sw; G.spawnWave(this.center, q, S ? S.phi : 0, free ? 2.6 : 4.2, free ? 2 : 3.5, cast); }
-    G.snd('wave_fire', { gain: free ? .5 : 1 }); if (!free) { G.cam.kick(.5); G.blood.burst(this.center, d, 40, 14, .5, .07); G.wrung++; }
+    this.waveT = Math.max(this.waveT, free ? .55 : 1.5); G.snd('wave_fire', { gain: free ? .5 : 1 }); if (!free) { G.cam.kick(.5); G.blood.burst(this.center, d, 40, 14, .5, .07); G.wrung++; }
   }
   fullRed() { const G = this.G; if (this.soak < 100 || this.isRed) { G.snd('ui_error', { gain: .5 }); G.ui.capeEmpty(); return; } this.red = this.s.redTime; this.heal(60); this.inv = 1; G.snd('fullred_start'); G.freeze(.12); G.slowmo(.25, .7); G.flash(.8); G.cam.kick(1); G.ui.banner('FULL RED', 1.2); G.shock(this.pos, 8, 3, 13); for (let i = 0; i < 90; i++) { const a = i / 90 * 6.283; G.blood.drop(this.pos.x, this.pos.y + 1, this.pos.z, Math.cos(a) * rr(6, 15), rr(2, 9), Math.sin(a) * rr(6, 15), rr(.05, .14)); } }
 
@@ -213,7 +225,7 @@ export class Player {
     if (this.landT > 0) T.y -= this.landT * 1.5;
     // the sword, in the knight's own space
     this.idleT = stand && !S && !this.ready && hv < .5 ? (this.idleT || 0) + dt : 0;
-    const gr = V(.24, 1.12, -.3), dr = V(.22, .62, .76), ed = V(1, 0, 0); let sr = 8;
+    const gr = V(.52, .94, -.16), dr = V(.42, .84, .34).normalize(), ed = V(1, 0, 0); let sr = 8;
     if (S) {
       const f = loc(S.f), d = loc(S.d), wT = clamp(S.t / S.wind, 0, 1), r = clamp((S.t - S.wind - S.act) / S.rec, 0, 1); let th; if (S.t < S.wind) { th = S.a0 * smooth(wT); sr = 60; } else { th = S.th + .4 * (1 - (1 - r) ** 3); sr = 400; } this.sdx = d.x; this.sdy = d.y;
       const place = a => { const g = clamp(a, -2.2, 2.2) * .62; gr.set(0, 1.22, -.06).addScaledVector(f, Math.cos(g) * .46).addScaledVector(d, Math.sin(g) * .46); gr.y = Math.max(gr.y, .62); dr.copy(f).multiplyScalar(Math.cos(a)).addScaledVector(d, Math.sin(a)).normalize(); }; place(th);
@@ -223,10 +235,10 @@ export class Player {
       const c = clamp(th, -1.9, 1.9), lead = clamp(th + .75, -1.7, 1.7); T.hip = -Math.sin(lead) * d.x * .7; T.twist = -Math.sin(c) * d.x * 1.25; T.lean = .3 - d.y * Math.sin(clamp(th, -1.6, 1.6)) * .62 + (S.heavy ? .08 : 0); T.side = -d.x * (.06 + .12 * Math.sin(clamp(th, -1.5, 1.5))); T.headYaw *= .6; w = 44; z = .6;
       if (this.ground && !this.slide) { const u = clamp((th - S.a0) / (S.a1 - S.a0), 0, 1); T.y = lerp(.89, S.heavy ? .7 : .77, smooth(clamp(u * 1.5, 0, 1))) + r * .05; }
       if (S.kind === 'spin') { this.spinY = th; T.twist = -.35; T.hip = 0; T.lean = .22; T.y = .78; T.side = 0; k.root.rotation.y = this.yaw - th; gr.set(0, 1.05, -.5); dr.set(0, .05, -1).normalize(); ed.set(1, 0, 0); }
-    } else if (this.charge >= 0) { const c = this.charge, sh = Math.sin(G.time * 70) * .012 * c; gr.set(.34 + sh, 1.0 + sh, .12); dr.set(.55, .1, .85).normalize(); ed.set(0, 1, 0); T.twist = -1.0 - .12 * c; T.hip = -.5; T.lean = .24 + .1 * c; T.y = .78 - .08 * c; sr = 18; w = 20; }
-    else if (this.slam) { gr.set(0, .95, -.42); dr.set(0, -1, -.12).normalize(); sr = 40; } else if (this.slide) { gr.set(.34, .78, .02); dr.set(.62, .12, .78).normalize(); ed.set(0, 1, 0); sr = 16; } else if (this.yankT > 0) { }
-    else if ((run || skid) && hv > 4) { const bob = Math.sin(this.ph * 2) * .035, sway = Math.sin(this.ph) * .07; gr.set(.33 + sway * .3, .86 + bob, .1); dr.set(.36 + sway, -.25 + bob * .6, .92).normalize(); ed.set(0, 1, 0); sr = 13; }
-    else if (!this.ground) { gr.set(.3, 1.05, .0); dr.set(.55, .35, .75).normalize(); sr = 12; }
+    } else if (this.charge >= 0) { const c = this.charge, sh = Math.sin(G.time * 70) * .012 * c; gr.set(.44 + sh, .96 + sh, .1); dr.set(.72, .16, .68).normalize(); ed.set(0, 1, 0); T.twist = -1.0 - .12 * c; T.hip = -.5; T.lean = .24 + .1 * c; T.y = .78 - .08 * c; sr = 18; w = 20; }
+    else if (this.slam) { gr.set(0, .95, -.42); dr.set(0, -1, -.12).normalize(); sr = 40; } else if (this.slide) { gr.set(.52, .72, .06); dr.set(.88, .26, .4).normalize(); ed.set(0, 1, 0); sr = 16; } else if (this.yankT > 0) { }
+    else if ((run || skid) && hv > 4) { const bob = Math.sin(this.ph * 2) * .035, sway = Math.sin(this.ph) * .07; gr.set(.42 + sway * .3, .84 + bob, .06); dr.set(.46 + sway, -.24 + bob * .6, .88).normalize(); ed.set(0, 1, 0); sr = 13; }
+    else if (!this.ground) { gr.set(.42, 1.0, -.1); dr.set(.72, .3, .6).normalize(); sr = 12; }
     else if (this.ready > .12) { const sx = Math.abs(this.sdx || 0) > .35 ? Math.sign(this.sdx) : 0; if (sx) { gr.set(.27 * sx, .96, -.04); dr.set(.62 * sx, -.2, .72).normalize(); } else { gr.set(.1, .84, -.42); dr.set(.1, -.3, -.95).normalize(); } ed.set(0, 1, 0); sr = 11; } // stays where the cut left it, ready to go back the other way
     else if (this.idleT > 2.6) { gr.set(.1, .97, -.4); dr.set(-.3, -.43, -.85).normalize(); ed.set(0, 1, 0); sr = 4; } // nothing left to kill: the point rests on the floor
     if (this.brace) { gr.set(.42, this.brace === 2 ? 1.12 : 1.05, .02); dr.set(.28, this.brace === 2 ? -.05 : -.43, this.brace === 2 ? .95 : .86).normalize(); ed.set(0, 1, 0); sr = 9; }
@@ -241,7 +253,7 @@ export class Player {
     if (this.flip > 0) { this.flip = S || this.ground || this.slam ? 0 : this.flip - dt; if (this.flip > 0) { const u = 1 - this.flip / .42, a = -6.2832 * (u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2); k.root.rotation.set(a, this.yaw, 0, 'YXZ'); k.root.position.sub(V(0, 1.15, 0).applyEuler(k.root.rotation)).y += 1.15; } } // the second jump is a somersault
     k.solve(); k.root.updateMatrixWorld(true);
     k.blood = this.gore * .34; this.gore = Math.max(0, this.gore - dt * .004); this.bladeB = Math.max(.12, (this.bladeB || 0) - dt * .05); k.swordBlood = this.isRed ? 1 : this.bladeB * .6; this.k.smat.userData.u.uGlow.value.setRGB(this.charge >= 1 ? .5 + .2 * Math.sin(G.time * 30) : this.isRed ? .35 : 0, 0, 0);
-    const back = fwd(k.root.rotation.y).multiplyScalar(-1), gust = V(-this.vel.x, -this.vel.y * .6, -this.vel.z).multiplyScalar(1.15); if (this.isRed) gust.y += 7; if (this.aura) gust.set(back.z * 9 + back.x * 5, 6 + Math.sin(G.time * 9) * 2, -back.x * 9 + back.z * 5); this.cape.grow = damp(this.cape.grow, this.isRed ? 1.55 : 1, 5, dt); this.cape.update(this.aura || this.brace ? .0166 : Math.min(dt, .033), k.torso, this.pos, back, this.ground ? this.pos.y : this.pos.y - 5, gust); this.cape.soak = this.soak / 100; this.cape.glow = this.isRed ? .5 + .2 * Math.sin(G.time * 9) : this.soak >= 100 ? .16 + .1 * Math.sin(G.time * 6) : 0;
+    this.burn(dt); const back = fwd(k.root.rotation.y).multiplyScalar(-1), gust = V(-this.vel.x, -this.vel.y * .6, -this.vel.z).multiplyScalar(1.15); if (this.isRed) gust.y += 7; if (this.aura) gust.set(back.z * 9 + back.x * 5, 6 + Math.sin(G.time * 9) * 2, -back.x * 9 + back.z * 5); this.cape.grow = damp(this.cape.grow, this.isRed ? 1.55 : 1, 5, dt); this.cape.update(this.aura || this.brace ? .0166 : Math.min(dt, .033), k.torso, this.pos, back, this.ground ? this.pos.y : this.pos.y - 5, gust); this.cape.soak = this.soak / 100; this.cape.glow = this.isRed ? .5 + .2 * Math.sin(G.time * 9) : this.soak >= 100 ? .16 + .1 * Math.sin(G.time * 6) : 0;
     if (this.soak > 15 && rnd() < dt * this.soak * .35) { const h = this.cape.hem(); G.blood.drop(h.x, h.y, h.z, rr(-.5, .5), 0, rr(-.5, .5), rr(.02, .045), 1); }
   }
 }

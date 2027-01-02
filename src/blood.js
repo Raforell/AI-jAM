@@ -47,10 +47,14 @@ export class Blood {
     };
     this.add = mk(THREE.AddEquation); this.sub = mk(THREE.ReverseSubtractEquation); this.cam = new THREE.Camera();
     // --- droplets
-    const dg = new THREE.IcosahedronGeometry(1, 1); this.dm = new THREE.InstancedMesh(dg, new THREE.ShaderMaterial({
-      uniforms: inkU, vertexShader: `varying vec3 n; varying vec3 w; uniform vec4 uHero; void main(){ vec4 c0=instanceMatrix*vec4(0.,0.,0.,1.); float nr=smoothstep(1.2,8.5,distance(c0.xyz,cameraPosition)); { vec3 d=uHero.xyz-cameraPosition; float L=length(d); d/=L; vec3 q=c0.xyz-cameraPosition; float t=dot(q,d); nr*=uHero.w<.5||t>L-.3?1.:smoothstep(.55,1.25,length(q-d*t)); } vec4 p=instanceMatrix*vec4(position*mix(.12,1.,nr),1.); w=p.xyz; n=normalize(mat3(instanceMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*p; }`,
-      fragmentShader: `varying vec3 n; varying vec3 w; uniform vec3 uRed,uSun; void main(){ vec3 v=normalize(cameraPosition-w); float s=pow(max(dot(n,normalize(uSun+v)),0.),24.); gl_FragColor=vec4(uRed*(.55+.55*max(dot(n,uSun),0.))+step(.45,s)*vec3(.9,.7,.7),1.); }` }), MAXD);
-    this.dm.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.dm.frustumCulled = false; this.dm.count = 0; scene.add(this.dm);
+    // Each drop is a soft streak in a field of its own. Where streaks overlap they add up, and the final pass cuts the field at one level:
+    // drops that touch become one body of liquid, strands stretch, thin out and snap
+    { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); for (const k of ['a', 'b']) { const q = new THREE.InstancedBufferAttribute(new Float32Array(MAXD * 4), 4); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); } g.instanceCount = 0;
+      const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { ...inkU, z: { value: null }, px: { value: new THREE.Vector2(1, 1) } },
+        vertexShader: `attribute vec4 a,b; varying vec2 u; varying float sd; uniform vec4 uHero; uniform vec2 px; void main(){ u=position.xy; sd=b.w; vec3 c0=a.xyz; float nr=smoothstep(1.2,8.5,distance(c0,cameraPosition)); { vec3 d=uHero.xyz-cameraPosition; float L=length(d); d/=L; vec3 q=c0-cameraPosition; float t=dot(q,d); nr*=uHero.w<.5||t>L-.3?1.:smoothstep(.55,1.25,length(q-d*t)); } float s=a.w*mix(.12,1.,nr);
+          vec4 c=viewMatrix*vec4(c0,1.); vec2 v=(viewMatrix*vec4(b.xyz,0.)).xy; float sp=length(v); vec2 d=sp>.3?v/sp:vec2(0.,1.); float w=max(s*2.1,-c.z*px.y*3.2/projectionMatrix[1][1]); float l=w*1.05+sp*.021*mix(.3,1.,nr); c.xy+=d*position.y*l+vec2(-d.y,d.x)*position.x*w; gl_Position=projectionMatrix*c; }`,
+        fragmentShader: `varying vec2 u; varying float sd; uniform sampler2D z; uniform vec2 px; void main(){ if(gl_FragCoord.z>texture2D(z,gl_FragCoord.xy*px).r+.00002) discard; float y=u.y-.3, x=u.x+sin(u.y*4.+sd)*.16*(1.-u.y); float w=y>0.?1.:pow(max(0.,(u.y+1.)/1.3),.65); float r=length(vec2(x/max(w,.06),y/(y>0.?.7:1.3))); float f=max(0.,1.-r); f=f*f*(3.-2.*f); gl_FragColor=vec4(f*.5); }` });
+      this.liq = new THREE.Mesh(g, m); this.liq.frustumCulled = false; this.liqS = new THREE.Scene(); this.liqS.add(this.liq); }
     this.d = []; this.pool = [];
     // --- wall decals + airborne ink splashes share one quad shader
     const quad = (max, body) => {
@@ -62,6 +66,8 @@ export class Blood {
     };
     this.wall = quad(MAXW, `${QV} varying float vE; varying vec3 vP; void main(){ vUv=position.xy+.5; vK=b.w; vE=0.; vec3 n=vec3(b.x,0.,b.y); vec3 r=vec3(n.z,0.,-n.x); vec3 p=a.xyz+n*.03+(r*position.x+vec3(0.,1.,0.)*position.y)*a.w; vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`); this.wi = 0;
     this.air = quad(64, `${QV} varying float vE; varying vec3 vP; void main(){ vUv=position.xy+.5; vK=b.z; vE=b.w; float c=cos(b.x),s=sin(b.x); vec2 q=position.xy*a.w*vec2(b.y,1.); q=vec2(q.x*c-q.y*s,q.x*s+q.y*c); vec4 p=viewMatrix*vec4(a.xyz,1.); p.xy+=q; p.z+=.5; vP=(vec4(p.xyz-viewMatrix[3].xyz,0.)*viewMatrix).xyz; gl_Position=projectionMatrix*p; }`);
+    { const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { ...inkU, z: this.liq.material.uniforms.z, px: this.liq.material.uniforms.px, t: { value: this.atlas } }, vertexShader: this.air.mesh.material.vertexShader }); // the drawn splash is made of the same liquid
+      m.fragmentShader = `varying vec2 vUv; varying float vK; varying float vE; varying vec3 vP; uniform sampler2D t,z; uniform vec2 px; ${cellUV} float lz(float d){ return .12*330./(330.-d*329.88); } void main(){ float gap=lz(texture2D(z,gl_FragCoord.xy*px).r)-lz(gl_FragCoord.z); if(gap<0.) discard; vec2 e=min(vUv,1.-vUv); float k=texture2D(t,cell(vK,clamp(vUv,.01,.99)),2.6).r*.72+texture2D(t,cell(vK,clamp(vUv,.01,.99)),.8).r*.28; k*=smoothstep(.0,.13,min(e.x,e.y)); float f=max(0.,k-vE*.95)/(1.-vE*.9); gl_FragColor=vec4(f*.62*smoothstep(0.,.4,gap)); }`; this.air.mesh.removeFromParent(); this.air.mesh.material = m; this.liqS.add(this.air.mesh); }
     this.puffs = []; this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = V(); this._z = V(0, 0, 1); this._v = V();
     this.clear();
   }
@@ -97,14 +103,16 @@ export class Blood {
   get coverage() { return this.stained / Math.max(1, this.floorCells); }
   drop(x, y, z, vx, vy, vz, size = .06, paint = 1) {
     if (this.d.length >= MAXD) return;
-    const o = this.pool.pop() || {}; o.x = x; o.y = y; o.z = z; o.vx = vx; o.vy = vy; o.vz = vz; o.s = size; o.p = paint; o.t = 0; this.d.push(o);
+    const o = this.pool.pop() || {}; o.x = x; o.y = y; o.z = z; o.vx = vx; o.vy = vy; o.vz = vz; o.s = size; o.p = paint; o.t = 0; o.l = 0; o.sd = rnd() * 6.28; this.d.push(o); return o;
   }
   // burst: n droplets from p, biased along dir
   burst(p, dir, n, speed = 9, spread = .6, size = .07) {
-    for (let i = 0; i < n; i++) {
-      const k = .25 + rnd() * .95, a = rnd() * 6.283, c = rnd() * 2 - 1, s = Math.sqrt(1 - c * c) * spread;
-      this.drop(p.x + rr(-.2, .2), p.y + rr(-.2, .2), p.z + rr(-.2, .2), (dir.x + Math.cos(a) * s) * speed * k, (dir.y + c * spread) * speed * k + 1.5, (dir.z + Math.sin(a) * s) * speed * k, size * (.2 + rnd() * rnd() * rnd() * 1.15), rnd() < .38 ? 1 : 0);
+    // ropes, not confetti: a few directions, and along each one a run of drops from slow and fat to fast and thin
+    for (let i = 0; i < n;) {
+      const m = Math.min(n - i, 4 + Math.floor(rnd() * 5)), a = rnd() * 6.283, c = rnd() * 2 - 1, s = Math.sqrt(1 - c * c) * spread, k0 = .15 + rnd() * .3, k1 = .55 + rnd() * .75, ox = rr(-.16, .16), oy = rr(-.16, .16), oz = rr(-.16, .16), fat = .35 + rnd() * rnd() * .85;
+      for (let j = 0; j < m; j++, i++) { const u = m > 1 ? j / (m - 1) : 1, k = (k0 + (k1 - k0) * u) * speed, w = .1; this.drop(p.x + ox, p.y + oy, p.z + oz, (dir.x + Math.cos(a) * s + rr(-w, w)) * k, (dir.y + c * spread + rr(-w, w)) * k + 1.5, (dir.z + Math.sin(a) * s + rr(-w, w)) * k, size * fat * (1.05 - u * .6), rnd() < .38 ? 1 : 0); }
     }
+    for (let i = 0; i < n / 7; i++) { const a = rnd() * 6.283, c = rnd() * 2 - 1, k = (.1 + rnd() * .5) * speed, o = this.drop(p.x, p.y, p.z, (dir.x + Math.cos(a) * spread) * k, (dir.y + c * spread) * k + 1, (dir.z + Math.sin(a) * spread) * k, size * rr(1.5, 2.7), 0); if (o) o.l = rr(.22, .5); } // the mass they tear away from
   }
   // drawn ink splash in the air, readable for a few frames: sells the cut
   puff(p, size, rot = rnd() * 6.28, life = .16, stretch = 1, cell = -1) { size *= 1 / (1 + this.puffs.length * .22); if (this.puffs.length < 64) this.puffs.push({ x: p.x, y: p.y, z: p.z, s: size, r: rot, t: 0, l: life, st: stretch, c: cell < 0 ? (stretch > 1.3 ? 10 + Math.floor(rnd() * 6) : Math.floor(rnd() * 10)) : cell }); }
@@ -119,7 +127,7 @@ export class Blood {
     const d = this.d; let n = 0;
     for (let i = d.length - 1; i >= 0; i--) {
       const o = d[i]; o.t += dt; o.vy -= 24 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
-      let dead = o.t > 4;
+      let dead = o.t > 4 || o.l && o.t > o.l;
       if (!dead && o.p) { const h = world.wallHit(o.x, o.y, o.z); if (h) { this.wallSplat(h.x, o.y, h.z, h.nx, h.nz, clamp(o.s * 11, .35, 2.2) * rr(.7, 1.4)); dead = true; } }
       if (!dead && o.y < 3.5 && o.vy < 0) {
         const g = world.ground(o.x, o.z, o.y + .6); if (o.y <= g + .02) {
@@ -128,11 +136,8 @@ export class Blood {
       }
       if (dead) { this.pool.push(o); d[i] = d[d.length - 1]; d.pop(); }
     }
-    for (const o of d) {
-      const sp = Math.hypot(o.vx, o.vy, o.vz); this._v.set(o.vx, o.vy, o.vz).multiplyScalar(1 / (sp || 1)); this._q.setFromUnitVectors(this._z, this._v);
-      this._m.compose(this._s.set(o.x, o.y, o.z), this._q, this._v.set(o.s, o.s, o.s * (1.2 + sp * .32))); this.dm.setMatrixAt(n++, this._m);
-    }
-    this.dm.count = n; this.dm.instanceMatrix.needsUpdate = true;
+    const la = this.liq.geometry.attributes, aa = la.a.array, bb = la.b.array; for (const o of d) { const q = n++ * 4, f = o.l ? Math.max(.05, 1 - o.t / o.l) : 1; aa[q] = o.x; aa[q + 1] = o.y; aa[q + 2] = o.z; aa[q + 3] = o.s * f; bb[q] = o.vx; bb[q + 1] = o.vy; bb[q + 2] = o.vz; bb[q + 3] = o.sd; }
+    this.liq.geometry.instanceCount = n; for (const q of [la.a, la.b]) { q.clearUpdateRanges(); q.addUpdateRange(0, n * 4); q.needsUpdate = true; }
     const A = this.air.g.attributes; let k = 0;
     for (let i = this.puffs.length - 1; i >= 0; i--) { const p = this.puffs[i]; p.t += dt; if (p.t > p.l) { this.puffs.splice(i, 1); continue; } const t = p.t / p.l; A.a.array.set([p.x, p.y, p.z, p.s * (.55 + .6 * (1 - (1 - t) ** 3))], k * 4); A.b.array.set([p.r, p.st, p.c, Math.max(0, t * 1.3 - .3)], k * 4); k++; }
     this.air.g.instanceCount = k; A.a.needsUpdate = A.b.needsUpdate = true;

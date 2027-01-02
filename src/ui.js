@@ -40,6 +40,7 @@ export class UI {
   capeFull() { this.tip_('FULL RED READY', 'PRESS <kbd>Q</kbd>', 3, 'full'); } capeEmpty() { this.anim(this.q('.cape'), 'no'); }
   card(c) { if (!OPT.prompts) return; this.cd ||= this.el.appendChild(h('div', 'meet')); this.cd.innerHTML = `<b>${c[0]}</b><span>${c[1]}</span>`; this.anim(this.cd, 'go'); }
   stage(S, i) { this.stg.innerHTML = `<small>${S.boss ? S.sub : ACTS[S.act].name}</small><b>${S.name}</b>`; this.stg.classList.toggle('bs', !!S.boss); this.anim(this.stg, 'go'); }
+  runTo(a) { this.rEl ||= this.el.appendChild(h('div', 'runto')); if (a === null) { if (this.rOn) this.rEl.style.opacity = this.rOn = 0; return; } if (!this.rOn) { this.rOn = 1; this.rEl.innerHTML = '<i></i><b>TO THE MIDDLE</b>'; this.rEl.style.opacity = 1; } this.rEl.firstChild.style.transform = `rotate(${-a}rad) translateY(-21vh)`; }
   road(n) { this.stg.innerHTML = `<small>UP AHEAD</small><b>${n}</b>`; this.stg.classList.remove('bs'); this.anim(this.stg, 'go'); }
   wave(n, m) { this.left.textContent = `WAVE ${n}/${m}`; this.anim(this.left, 'go'); }
   cleared(c) { this.stg.innerHTML = `<small>${Math.round(c * 100)}% OF THE FLOOR PAINTED</small><b>${['SLAUGHTERED', 'BUTCHERED', 'NOTHING LEFT'][Math.floor(Math.random() * 3)]}</b>`; this.anim(this.stg, 'go'); }

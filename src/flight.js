@@ -75,7 +75,7 @@ export class Flight {
     c.updateProjectionMatrix(); this.G.post.fin.uniforms.speed.value = t > T.still ? .85 : 0;
   }
   cancel() { this.done = () => { }; this.walk = false; this.finish(); this.G.cam.cine = null; this.G.cut = false; }
-  finish() { if (this.over) return; this.over = true; const G = this.G; G.ui.skip(0); this.roar?.stop(.1); for (const f of this.fire) { G.scene.remove(f); f.material.dispose(); } G.player.brace = 0; G.cam.c.far = 220; G.player.k.root.rotation.set(0, 0, 0); G.flash(1); G.snd('column_fall'); G.input.end(); this.done(); }
+  finish() { if (this.over) return; this.over = true; const G = this.G; G.ui.skip(0); this.roar?.stop(.1); for (const f of this.fire) { G.scene.remove(f); f.material.dispose(); } G.player.brace = 0; G.cam.c.far = 330; G.player.k.root.rotation.set(0, 0, 0); G.flash(1); G.snd('column_fall'); G.input.end(); this.done(); }
 }
 
 // Inside the castle: the wall holds, cracks, and comes in with him. Runs as `G.flight`, after the arena is built.

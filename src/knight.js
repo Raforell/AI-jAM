@@ -50,17 +50,18 @@ export class Knight { // pure visuals: give it a pose, it solves the limbs
   solve() {
     const p = this.p; this.hips.position.set(0, p.y, 0); this.hips.rotation.set(-p.lean * .35, p.hip, p.side * .5);
     this.torso.position.set(0, p.y + .06, 0); this.torso.rotation.set(-p.lean, p.twist, p.side, 'YXZ'); this.head.rotation.set(p.lean * .75 + p.headPitch, -p.twist * .85 + p.headYaw, -p.side * .6, 'YXZ'); this.torso.updateMatrix(); this.hips.updateMatrix();
-    const pole = V(); if (!this.handsOnly) for (let n = 0; n < 3; n++) for (let i = 0; i < 2; i++) { const sh = V((i ? 1 : -1) * .34, .48, 0).applyMatrix4(this.torso.matrix), d = V().copy(this.grip).addScaledVector(this.dir, i ? -.1 : -.42).sub(sh), L = d.length(); if (L > .655) this.grip.addScaledVector(d, (.655 - L) / L); } // the hilt stays within reach of both arms
-    for (let i = 0; i < 2; i++) {
-      const s = i ? 1 : -1, hp = V(s * .12, -.06, 0).applyMatrix4(this.hips.matrix), ft = this.feet[i], an = V(ft.x, ft.y + .09, ft.z);
-      const end = limb(this.legs[i][0], this.legs[i][1], hp, an, T1, T2, pole.set(s * .18, .1, -1)); const f = this.legs[i][2]; f.position.copy(end); f.position.y -= .09; f.rotation.set(-this.footPitch[i], -s * .15, 0);
-      const sh = V(s * .34, .48, 0).applyMatrix4(this.torso.matrix), hand = V(); 
-      if (this.handsOnly) hand.copy(this.empty?.[i] || V(s * .35, .95, -.15)); else hand.copy(this.grip).addScaledVector(this.dir, i ? -.1 : -.42);
-      limb(this.arms[i][0], this.arms[i][1], sh, hand, L1, L2, pole.set(s * .9, -.7, .35));
-    }
+    const pole = V(), shp = [];
+    for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, hp = V(s * .12, -.06, 0).applyMatrix4(this.hips.matrix), ft = this.feet[i], an = V(ft.x, ft.y + .09, ft.z), end = limb(this.legs[i][0], this.legs[i][1], hp, an, T1, T2, pole.set(s * .18, .1, -1)), f = this.legs[i][2]; f.position.copy(end); f.position.y -= .09; f.rotation.set(-this.footPitch[i], -s * .15, 0); const kn = this.legs[i][1].position; shp.push([hp.clone().lerp(kn, .55), .15], [kn.clone(), .15], [kn.clone().lerp(end, .55), .14]); }
+    if (!this.handsOnly) { const B = (x, y, z, r) => shp.push([V(x, y, z).applyMatrix4(this.torso.matrix), r]); B(0, .14, 0, .23); B(0, .42, 0, .33); B(0, .84, -.03, .28); B(-.38, .52, 0, .29); B(.38, .52, 0, .29); shp.push([V(0, -.06, 0).applyMatrix4(this.hips.matrix), .25]); this.keepOut(shp); this.withinReach(); }
+    for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, sh = V(s * .34, .48, 0).applyMatrix4(this.torso.matrix), hand = V(); if (this.handsOnly) hand.copy(this.empty?.[i] || V(s * .35, .95, -.15)); else hand.copy(this.grip).addScaledVector(this.dir, i ? -.1 : -.42); limb(this.arms[i][0], this.arms[i][1], sh, hand, L1, L2, pole.set(s * .9, -.7, .35)); }
     // sword: +Y along dir, flat normal perpendicular to the cut
     const y = this.dir, x = V().copy(this.edge).addScaledVector(y, -this.edge.dot(y)); if (x.lengthSq() < 1e-5) x.set(1, 0, 0); x.normalize(); const z = V().crossVectors(x, y);
     this.sword.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); this.sword.position.copy(this.grip);
+  }
+  withinReach() { for (let n = 0; n < 3; n++) for (let i = 0; i < 2; i++) { const sh = V((i ? 1 : -1) * .34, .48, 0).applyMatrix4(this.torso.matrix), d = V().copy(this.grip).addScaledVector(this.dir, i ? -.1 : -.42).sub(sh), L = d.length(); if (L > .655) this.grip.addScaledVector(d, (.655 - L) / L); } } // the hilt stays within reach of both arms
+  // armour is solid: a blade that would pass through it is turned aside, a guard that would sit inside it is moved out
+  keepOut(shp) {
+    const L = 2.2 * this.sword.scale.y, hw = .1 * this.sword.scale.x, q = V(), p = V(), n = V(); for (let it = 0; it < 9; it++) { let hit = false; for (const [c, r] of shp) { const t = Math.min(L, Math.max(.06, q.subVectors(c, this.grip).dot(this.dir))), R = r + hw; p.copy(this.grip).addScaledVector(this.dir, t); n.subVectors(p, c); const D = n.length(); if (D >= R) continue; hit = true; if (D < 1e-3) n.set(1, 0, 0); else n.multiplyScalar(1 / D); if (t > .28) this.dir.copy(p.addScaledVector(n, (R - D) * 1.02)).sub(this.grip).normalize(); else this.grip.addScaledVector(n, R - D); } if (!hit) break; }
   }
   set blood(v) { this.mat.userData.u.uBlood.value = v; }
   set swordBlood(v) { this.smat.userData.u.uBlood.value = v; }

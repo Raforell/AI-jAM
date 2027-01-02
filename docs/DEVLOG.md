@@ -35,3 +35,11 @@
 - Found that every forward lean of the player had the wrong sign: he ran, cut and dashed leaning back. Fixed. Body rebuilt: hips lead, chest follows, planted steps into every cut, captured run (CMU 09_01), skid, somersault, downward cuts bite the floor, the sword rests where the last cut left it. Swing timing is untouched.
 - One rule per arena (`src/rules.js`): censer you can bat, dead that get up unless cut twice, belts into rollers, blood tide, collapsing bridge, fingers that slam and can be cut off, altar that fills the cape, falling sky.
 - Bot, two seeds per arena: all cleared; the rules cost the player 0 to 22 HP and killed enemies in most rooms.
+
+## Jan 2, fourth feedback round
+- "You can see the blood is stretched circles": it was. Drops are now soft streaks added into one field, and the final pass cuts that field at one level, so drops merge, string out and snap, with one outline and one shine. Measured on the same machine, three runs each: about 6% cheaper per frame than the old drops.
+- "The sword is inside me": share of frames with the blade inside the armour (`tools/sc/swordclip.js`): idle 98% to 11%, slide 95% to 15%, charge 92% to 2%, air 60% to 2%, recover 54% to 4%. New carry poses, plus a solver that turns the blade aside.
+- The blade burns while a skill is in it (FULL RED, a Crimson Wave just thrown, a charge that is ready).
+- "I did not understand the bridge": red striped floor, RUN, an arrow to the middle, 3 seconds, and now a visible culprit, a centipede that goes through the bridge.
+- Dye cards: drawn icons replaced by pictures posed and shot inside the game (`tools/dyeart.mjs`).
+- The moon of the bridge was inside a tower. It is behind all of them now.

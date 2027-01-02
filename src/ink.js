@@ -141,13 +141,13 @@ export class Post {
     const t = THREE.HalfFloatType;
     const hdr = r.extensions.has('EXT_color_buffer_float') ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: t };
     this.rt = new THREE.WebGLRenderTarget(4, 4, { ...hdr, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
-    this.b = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { ...hdr, depthBuffer: false }));
+    this.liq = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, format: THREE.RedFormat, depthBuffer: false }); this.b = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { ...hdr, depthBuffer: false }));
     const mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });
     this.bright = mk(`varying vec2 vUv; uniform sampler2D t; void main(){ vec3 c=texture2D(t,vUv).rgb; float s=max(c.r-max(c.g,c.b)*1.3,0.); float w=max(max(c.r,max(c.g,c.b))-1.05,0.);
       gl_FragColor=vec4(c*(smoothstep(.45,.95,s)*.55+w),1.); }`, { t: { value: null } });
     this.blur = mk(`varying vec2 vUv; uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=texture2D(t,vUv).rgb*.227; 
       c+=(texture2D(t,vUv+d*1.38).rgb+texture2D(t,vUv-d*1.38).rgb)*.316; c+=(texture2D(t,vUv+d*3.23).rgb+texture2D(t,vUv-d*3.23).rgb)*.07; gl_FragColor=vec4(c,1.); }`, { t: { value: null }, d: { value: new THREE.Vector2() } });
-    this.fin = mk(`varying vec2 vUv; uniform sampler2D t,b,z; uniform vec2 px; uniform float near,far,time,hurt,red,speed,flash,slow,fade,line; uniform vec3 fogC;
+    this.fin = mk(`varying vec2 vUv; uniform sampler2D t,b,z,q; uniform vec2 px,lp; uniform vec3 uRed; uniform float lq; uniform float near,far,time,hurt,red,speed,flash,slow,fade,line; uniform vec3 fogC;
       float lz(float d){ return near*far/(far-d*(far-near)); }
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       void main(){ vec2 uv=vUv; vec2 c=uv-.5; 
@@ -157,6 +157,9 @@ export class Post {
         float e=(abs(l+r-2.*d)+abs(u+w-2.*d))*Z/near; 
         float edge=smoothstep(.022,.06,e)*(1.-smoothstep(45.,95.,min(Z,min(lz(l),min(lz(r),min(lz(u),lz(w)))))));
         col=mix(col,vec3(.018,.016,.022),edge*.93);
+        if(lq>.5){ float D=texture2D(q,uv).r*2.; float th=.34, fw=max(fwidth(D),.02); float a=smoothstep(th-fw,th+fw,D); if(a>.001){ // the cut through the liquid
+          vec2 g=vec2(texture2D(q,uv+vec2(lp.x,0.)).r-texture2D(q,uv-vec2(lp.x,0.)).r,texture2D(q,uv+vec2(0.,lp.y)).r-texture2D(q,uv-vec2(0.,lp.y)).r)*2.; float flat_=smoothstep(.9,1.7,D); vec3 n=normalize(vec3(-g*(1.7-flat_),.62)); float df=dot(n,normalize(vec3(-.35,.8,.45)));
+          vec3 lc=uRed*(.46+.62*smoothstep(-.3,.9,df)); float sp=pow(max(dot(n,normalize(vec3(-.25,.62,.95))),0.),26.); lc+=smoothstep(.5,.62,sp)*vec3(.95,.74,.72)*smoothstep(th+.12,th+.4,D)*(1.-flat_); lc=mix(vec3(.035,.0,.006),lc,smoothstep(th+.05,th+.05+fw*2.2,D)); col=mix(col,lc,a); } }
         col+=texture2D(b,uv).rgb*1.1;
         float ang=atan(c.y,c.x), sl=h(vec2(floor(ang*70.),floor(time*18.))); float R=length(c*vec2(1.5,1.));
         col=mix(col,vec3(.02),step(.86,sl)*smoothstep(.52,.95,R+sl*.1)*speed*.85);
@@ -166,14 +169,14 @@ export class Post {
         vec3 dr=mix(vec3(lum),col,step(.12,col.r-max(col.g,col.b))); col=mix(col,dr*mix(1.,.86,slow),slow*.8);
         col+=(h(uv*911.+time)-.5)*.04*(.06+lum); col=mix(col,vec3(1.),flash*.55); col=mix(col,vec3(.015,.012,.016),fade);
         gl_FragColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.); }`,
-      { t: { value: null }, b: { value: null }, z: { value: null }, px: { value: new THREE.Vector2() }, near: { value: .1 }, far: { value: 300 }, time: { value: 0 }, hurt: { value: 0 }, red: { value: 0 }, speed: { value: 0 }, flash: { value: 0 }, slow: { value: 0 }, fade: { value: 0 }, line: { value: 1 }, fogC: { value: new THREE.Color() } });
+      { q: { value: null }, lp: { value: new THREE.Vector2() }, lq: { value: 0 }, uRed: inkU.uRed, t: { value: null }, b: { value: null }, z: { value: null }, px: { value: new THREE.Vector2() }, near: { value: .1 }, far: { value: 300 }, time: { value: 0 }, hurt: { value: 0 }, red: { value: 0 }, speed: { value: 0 }, flash: { value: 0 }, slow: { value: 0 }, fade: { value: 0 }, line: { value: 1 }, fogC: { value: new THREE.Color() } });
   }
   size(w, h) { // device pixels
-    this.rt.setSize(w, h); const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2); this.b.forEach(t => t.setSize(bw, bh));
+    this.rt.setSize(w, h); const bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2); this.b.forEach(t => t.setSize(bw, bh)); const lw = Math.max(2, w >> 1), lh = Math.max(2, h >> 1); this.liq.setSize(lw, lh); this.fin.uniforms.lp.value.set(1.5 / lw, 1.5 / lh); this.lpx = [1 / lw, 1 / lh];
     this.fin.uniforms.px.value.set(1 / w, 1 / h); this.fin.uniforms.line.value = Math.max(1, h / 900); this.bw = bw; this.bh = bh;
   }
   pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam); }
-  render(scene, camera) {
+  render(scene, camera, blood) {
     const r = this.r, f = this.fin.uniforms;
     r.setRenderTarget(this.rt); r.clear(); r.render(scene, camera);
     this.bright.uniforms.t.value = this.rt.texture; this.pass(this.bright, this.b[0]);
@@ -182,6 +185,7 @@ export class Post {
       this.blur.uniforms.t.value = this.b[0].texture; this.blur.uniforms.d.value.set(k / this.bw, 0); this.pass(this.blur, this.b[1]);
       this.blur.uniforms.t.value = this.b[1].texture; this.blur.uniforms.d.value.set(0, k / this.bh); this.pass(this.blur, this.b[0]);
     }
+    const n = blood ? blood.liq.geometry.instanceCount + blood.air.g.instanceCount : 0; f.lq.value = n ? 1 : 0; if (n) { const u = blood.liq.material.uniforms; u.z.value = this.rt.depthTexture; u.px.value.set(...this.lpx); const c = this.cc ||= new THREE.Color(), al = r.getClearAlpha(); r.getClearColor(c); r.setClearColor(0, 0); r.setRenderTarget(this.liq); r.clear(); r.render(blood.liqS, camera); r.setClearColor(c, al); } f.q.value = this.liq.texture;
     f.t.value = this.rt.texture; f.b.value = this.b[0].texture; f.z.value = this.rt.depthTexture; f.near.value = camera.near; f.far.value = camera.far;
     this.pass(this.fin, null);
   }
